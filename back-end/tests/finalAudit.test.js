@@ -54,12 +54,14 @@ test('Excel export keeps filters, exports all matching rows, and produces readab
     assert.match(headers['Content-Type'], /spreadsheetml/);
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(buffer);
-    assert.deepEqual(book.worksheets.map(s => s.name), ['Tổng quan', 'Sinh viên thực tập', 'Theo doanh nghiệp', 'Theo giảng viên', 'Kết quả đánh giá']);
+    assert.deepEqual(book.worksheets.map(s => s.name), ['Tổng quan', 'Sinh viên thực tập', 'Theo doanh nghiệp', 'Theo giảng viên', 'Kết quả đánh giá', 'Tiến độ thực tập', 'Báo cáo thực tập']);
     const students = book.getWorksheet('Sinh viên thực tập');
-    assert.equal(students.rowCount, 2);
-    assert.equal(students.getCell('B2').value, '110123033');
-    assert.equal(students.getCell('J2').value, 'Chưa phân công');
-    assert.equal(students.getCell('R2').value, 0);
+    assert.equal(students.rowCount, 5);
+    const value=label=>students.getCell(5,students.getRow(4).values.indexOf(label)).value;
+    assert.equal(value('MSSV'), '110123033');
+    assert.equal(value('Giảng viên hướng dẫn'), null);
+    assert.equal(value('Điểm tổng'), 0);
+    assert.match(students.getCell('A2').value,/Học kỳ: 1/);
     assert.ok(transactions.includes('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'));
     assert.ok(transactions.includes('COMMIT'));
   } finally { service.query = original; }

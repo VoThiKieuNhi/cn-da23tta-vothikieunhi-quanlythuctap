@@ -10,3 +10,9 @@
 .student-filters input::placeholder { font-size: 13.5px; }
 .student-form-grid input::placeholder { font-size: 14px; }
 .student-page-heading h1 { line-height: 1.3; }
+.student-admin .assignment-change-btn {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}

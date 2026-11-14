@@ -4,6 +4,7 @@ let registrations, assignments, calls;
 const file = require.resolve('../src/config/database');
 const db = { async connect() { return { release() {}, async query(sql, params = []) {
   calls.push(sql);
+  if (sql.startsWith('SELECT id FROM danh_gia')) return { rows: [] };
   if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) return { rows: [] };
   if (sql.startsWith('SELECT trang_thai')) return { rows: [registrations.get(params[0])] };
   if (sql.startsWith('SELECT id FROM phan_cong')) return { rows: assignments.has(params[0]) ? [{ id: params[0] }] : [] };

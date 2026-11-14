@@ -7,6 +7,6 @@ test('report filters parameterize injection and reject malformed input',()=>{
 });
 test('report base cannot fan out weekly progress and aggregates unique students',async()=>{
  let sql;await service.query({query:async s=>{sql=s;return {rows:[{}]};}},'overview',{});
- assert.ok(!sql.includes('tien_do_thuc_tap'));assert.match(sql,/COUNT\(DISTINCT "studentId"\)/);
+ assert.ok(!/JOIN tien_do_thuc_tap/.test(sql));assert.match(sql,/COUNT\(DISTINCT "studentId"\)/);
  assert.equal((sql.match(/LIMIT 1/g)||[]).length,4);
 });

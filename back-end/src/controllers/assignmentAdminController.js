@@ -11,7 +11,7 @@ async function list(req,res){try{
  const from=`FROM dang_ky_thuc_tap dk JOIN sinh_vien sv ON sv.id=dk.sinh_vien_id JOIN doanh_nghiep dn ON dn.id=dk.doanh_nghiep_id JOIN dot_thuc_tap dt ON dt.id=dk.dot_thuc_tap_id LEFT JOIN phan_cong_giang_vien pc ON pc.dang_ky_thuc_tap_id=dk.id LEFT JOIN giang_vien gv ON gv.id=pc.giang_vien_id WHERE dk.trang_thai IN ('DA_DUYET','DANG_THUC_TAP','HOAN_THANH') AND (sv.ma_sinh_vien ILIKE $1 OR sv.ho_ten ILIKE $1 OR dn.ten_doanh_nghiep ILIKE $1)`;
  const [count,records,lecturers]=await Promise.all([
  pool.query(`SELECT COUNT(*)::int AS total ${from}`,params),
- pool.query(`SELECT dk.id,dk.dot_thuc_tap_id AS "dotThucTapId",sv.ma_sinh_vien AS "maSinhVien",sv.ho_ten AS "hoTen",dn.ten_doanh_nghiep AS "tenDoanhNghiep",dt.hoc_ky AS "hocKy",dt.nam_hoc AS "namHoc",dk.trang_thai AS "trangThai",gv.ho_ten AS "giangVien",pc.id AS "phanCongId",pc.ngay_phan_cong AS "ngayPhanCong",pc.ghi_chu AS "ghiChu" ${from} ORDER BY (pc.id IS NULL) DESC,dk.ngay_tao DESC,dk.id DESC LIMIT 10 OFFSET $2`,[...params,(Number(page)-1)*10]),
+ pool.query(`SELECT dk.id,dk.dot_thuc_tap_id AS "dotThucTapId",sv.ma_sinh_vien AS "maSinhVien",sv.ho_ten AS "hoTen",dn.ten_doanh_nghiep AS "tenDoanhNghiep",dt.hoc_ky AS "hocKy",dt.nam_hoc AS "namHoc",dk.trang_thai AS "trangThai",gv.ho_ten AS "giangVien",pc.id AS "phanCongId",pc.ngay_phan_cong AS "ngayPhanCong",pc.ghi_chu AS "ghiChu",EXISTS(SELECT 1 FROM danh_gia_thuc_tap dg WHERE dg.dang_ky_thuc_tap_id=dk.id) AS "hasEvaluation" ${from} ORDER BY (pc.id IS NULL) DESC,dk.ngay_tao DESC,dk.id DESC LIMIT 10 OFFSET $2`,[...params,(Number(page)-1)*10]),
  pool.query(`SELECT gv.id,gv.ma_giang_vien AS "maGiangVien",gv.ho_ten AS "hoTen",gv.bo_mon AS "boMon",(SELECT COUNT(*)::int FROM phan_cong_giang_vien pc JOIN dang_ky_thuc_tap dk ON dk.id=pc.dang_ky_thuc_tap_id WHERE pc.giang_vien_id=gv.id AND dk.dot_thuc_tap_id=$1) AS "assignedCount",EXISTS(SELECT 1 FROM phan_cong_giang_vien own WHERE own.giang_vien_id=gv.id AND own.dang_ky_thuc_tap_id=$2) AS "isCurrentLecturer",10 AS "maxCapacity" FROM giang_vien gv JOIN nguoi_dung nd ON nd.id=gv.nguoi_dung_id WHERE nd.dang_hoat_dong=true AND nd.vai_tro='GIANG_VIEN' ORDER BY gv.ho_ten,gv.id`,[periodId,excludeId]),
  ]);
  const total=count.rows[0].total;res.json({success:true,data:records.rows,lecturers:lecturers.rows,pagination:{page:Number(page),total,totalPages:Math.ceil(total/10)}});
@@ -23,9 +23,10 @@ async function create(req,res){let client;try{
  client=await pool.connect();await client.query('BEGIN');
  const registration=(await client.query('SELECT trang_thai,dot_thuc_tap_id FROM dang_ky_thuc_tap WHERE id=$1 FOR UPDATE',[registrationId])).rows[0];
  if(!registration)throw fail(404,'Không tìm thấy đăng ký.');
- if(registration.trang_thai!=='DA_DUYET')throw fail(409,'Chỉ phân công cho đăng ký đã được duyệt.');
- const current=(await client.query('SELECT id FROM phan_cong_giang_vien WHERE dang_ky_thuc_tap_id=$1',[registrationId])).rows[0];
  const updating=req.method==='PUT';
+ if(updating ? !['DA_DUYET','DANG_THUC_TAP','HOAN_THANH'].includes(registration.trang_thai) : registration.trang_thai!=='DA_DUYET')throw fail(409,'Trạng thái đăng ký không cho phép phân công.');
+ if(updating && (await client.query('SELECT id FROM danh_gia_thuc_tap WHERE dang_ky_thuc_tap_id=$1 LIMIT 1',[registrationId])).rows.length)throw fail(409,'Sinh viên đã có kết quả đánh giá. Không thể thay đổi giảng viên hướng dẫn.');
+ const current=(await client.query('SELECT id FROM phan_cong_giang_vien WHERE dang_ky_thuc_tap_id=$1',[registrationId])).rows[0];
  if(current&&!updating)throw fail(409,'Đăng ký đã được phân công giảng viên.');
  if(!current&&updating)throw fail(404,'Đăng ký chưa được phân công giảng viên.');
  const lecturer=await client.query(`SELECT gv.id FROM giang_vien gv JOIN nguoi_dung nd ON nd.id=gv.nguoi_dung_id WHERE gv.id=$1 AND nd.dang_hoat_dong=true AND nd.vai_tro='GIANG_VIEN' FOR UPDATE OF gv FOR SHARE OF nd`,[lecturerId]);

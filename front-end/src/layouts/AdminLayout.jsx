@@ -4,6 +4,7 @@ import logoTvu from '../assets/images/logo-tvu.png'
 import { clearSession } from '../services/api'
 import '../assets/css/admin.css'
 import PortalSearch from '../components/PortalSearch'
+import AdminNotificationBell from '../components/AdminNotificationBell'
 import '../assets/css/admin-design.css'
 
 const adminMenu = [
@@ -48,7 +49,7 @@ export default function AdminLayout() {
       <div className="admin-main">
         <header className="admin-topbar">
           <div className="admin-topbar-left"><button className="admin-icon-button" onClick={() => setSidebar(!sidebar)} aria-label="Đóng hoặc mở menu" aria-expanded={sidebar} aria-controls="admin-sidebar"><i className="bi bi-list" /></button><PortalSearch placeholder="Tìm kiếm thông tin..." links={adminMenu.map(([path, label]) => ({ to: `/admin/${path}`, label }))} /></div>
-          <div className="admin-topbar-right"><span className="admin-notification" title="Thông báo"><i className="bi bi-bell" aria-label="Thông báo" /></span><details className="admin-account" ref={menuRef}><summary><span className="admin-avatar">{user.email?.[0]?.toUpperCase() || 'A'}</span><span className="admin-user-label"><strong>{user.hoTen || user.email || 'Admin'}</strong><small>Quản trị hệ thống</small></span><i className="bi bi-chevron-down" /></summary><div className="admin-dropdown"><button onClick={() => { setAccountInfo(true); menuRef.current.open = false }}><i className="bi bi-person-circle" />Thông tin tài khoản</button><button onClick={logout}><i className="bi bi-box-arrow-right" />Đăng xuất</button></div></details></div>
+          <div className="admin-topbar-right"><AdminNotificationBell /><details className="admin-account" ref={menuRef}><summary><span className="admin-avatar">{user.email?.[0]?.toUpperCase() || 'A'}</span><span className="admin-user-label"><strong>{user.hoTen || user.email || 'Admin'}</strong><small>Quản trị hệ thống</small></span><i className="bi bi-chevron-down" /></summary><div className="admin-dropdown"><button onClick={() => { setAccountInfo(true); menuRef.current.open = false }}><i className="bi bi-person-circle" />Thông tin tài khoản</button><button onClick={logout}><i className="bi bi-box-arrow-right" />Đăng xuất</button></div></details></div>
         </header>
         <main className="admin-content">
           {accountInfo && <section className="admin-panel admin-account-info"><div><h2>Thông tin tài khoản</h2><p>{user.email} · Quản trị viên</p></div><button className="admin-icon-button" aria-label="Đóng thông tin tài khoản" onClick={() => setAccountInfo(false)}><i className="bi bi-x-lg" /></button></section>}
