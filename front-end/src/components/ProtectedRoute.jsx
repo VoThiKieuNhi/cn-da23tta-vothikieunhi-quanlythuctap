@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { dashboardPaths, getCurrentUser } from '../services/authService'
 import { clearSession } from '../services/api'
+import ChangePasswordDialog from './ChangePasswordDialog'
 
 export default function ProtectedRoute({ role, children }) {
   const [state, setState] = useState(() => ({ loading: !!localStorage.getItem('accessToken') }))
@@ -27,5 +28,6 @@ export default function ProtectedRoute({ role, children }) {
   if (state.error) return <div className="container py-5"><p role="alert">Không thể kết nối đến hệ thống. Vui lòng thử lại.</p><button className="btn btn-primary" onClick={() => { setState({ loading: true }); setAttempt(attempt + 1) }}>Thử lại</button></div>
   if (!state.user) return <Navigate to={role === 'ADMIN' ? '/admin/login' : '/login'} replace />
   if (state.user.vaiTro !== role) return <Navigate to={dashboardPaths[state.user.vaiTro]} replace />
+  if (state.user.mustChangePassword && role !== 'ADMIN') return <ChangePasswordDialog required onSuccess={() => setState(current => ({ ...current, user: { ...current.user, mustChangePassword: false } }))} />
   return children
 }

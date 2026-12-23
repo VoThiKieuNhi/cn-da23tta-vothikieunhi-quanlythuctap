@@ -59,6 +59,7 @@
 .lecturer-app .lec-table-card .table tr:hover td { background:#f8fbff; }
 .lecturer-app .report-actions { display:flex; gap:5px; flex-wrap:wrap; min-width:150px; }
 .lecturer-app .report-actions .btn { font-size:11px; white-space:nowrap; }
+.lecturer-app .report-actions small { flex:1 1 100%; line-height:1.35; }
 .lecturer-app .st-status { display:inline-block; padding:4px 8px; border-radius:7px; font-size:11px; font-weight:500; white-space:nowrap; }
 .lecturer-app .st-status-blue { color:#1677ff; background:#eaf2ff; }
 .lecturer-app .st-status-green { color:#098559; background:#e5f7ed; }

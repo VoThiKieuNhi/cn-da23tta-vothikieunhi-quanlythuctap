@@ -30,7 +30,7 @@ async function verify() {
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   try {
     const base = `http://127.0.0.1:${server.address().port}/api`;
-    const response = await fetch(base + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'diemhanh@tvu.edu.vn', password: '12345678' }) });
+    const response = await fetch(base + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'diemhanh@tvu.edu.vn', password: '12345678', vaiTro: 'GIANG_VIEN' }) });
     assert.equal(response.status, 200, 'Demo login failed; existing credentials were not changed');
     const login = await response.json();
     const headers = { Authorization: `Bearer ${login.token}` };

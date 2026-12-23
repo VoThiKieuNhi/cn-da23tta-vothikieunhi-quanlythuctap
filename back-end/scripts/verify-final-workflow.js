@@ -18,8 +18,8 @@ async function verify(){
   const app=express();app.use(express.json());app.use('/api/auth',require('../src/routes/authRoutes'));app.use('/api/student',require('../src/routes/studentRoutes'));app.use('/api/admin',require('../src/routes/adminRoutes'));app.use('/api/lecturer',require('../src/routes/lecturerRoutes'));
   await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',resolve);});const base=`http://127.0.0.1:${server.address().port}/api`;
   async function request(method,url,token,body,status=200){const headers={};if(token)headers.Authorization='Bearer '+token;const multipart=body instanceof FormData;if(body&&!multipart)headers['Content-Type']='application/json';const response=await fetch(base+url,{method,headers,...(body?{body:multipart?body:JSON.stringify(body)}:{})});const data=await response.json();assert.equal(response.status,status,`${method} ${url}: ${data.message||''}`);checks++;return data;}
-  const studentToken=(await request('POST','/auth/login',null,{email:student.email,password:student.ma_sinh_vien})).token;
-  const teacherToken=(await request('POST','/auth/login',null,{email:teacher.email,password:'12345678'})).token;
+  const studentToken=(await request('POST','/auth/login',null,{email:student.email,password:student.ma_sinh_vien,vaiTro:'SINH_VIEN'})).token;
+  const teacherToken=(await request('POST','/auth/login',null,{email:teacher.email,password:'12345678',vaiTro:'GIANG_VIEN'})).token;
   // Admin identity comes from DB; signed only in this local audit, never bypasses middleware.
   const adminToken=jwt.sign({...admin,vaiTro:'ADMIN'},process.env.JWT_SECRET,{expiresIn:'5m'});
   const input={dotThucTapId:r.dot_thuc_tap_id,doanhNghiepId:r.doanh_nghiep_id,canBoHuongDanId:r.can_bo_huong_dan_id,viTriThucTap:r.vi_tri_thuc_tap};

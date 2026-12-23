@@ -22,6 +22,15 @@ const source = `WITH notices AS (
  GREATEST(dt.ngay_bat_dau_dang_ky,dt.ngay_ket_thuc_dang_ky - INTERVAL '3 days'),'/admin/internship-periods'
  FROM dot_thuc_tap dt WHERE (${statusSql('dt','NOW()')})='DANG_MO_DANG_KY' AND dt.ngay_ket_thuc_dang_ky>NOW()
  AND dt.ngay_ket_thuc_dang_ky<=NOW()+INTERVAL '3 days'
+ UNION ALL
+ SELECT 'PASSWORD_RESET_REQUEST',pr.id,'Yêu cầu quên mật khẩu',
+ 'Có yêu cầu đặt lại mật khẩu mới từ ' || COALESCE(sv.ho_ten,gv.ho_ten,cb.ho_ten,nd.email) || '.',
+ pr.ngay_yeu_cau AT TIME ZONE 'Asia/Ho_Chi_Minh','/admin/password-reset-requests'
+ FROM password_reset_requests pr JOIN nguoi_dung nd ON nd.id=pr.user_id
+ LEFT JOIN sinh_vien sv ON sv.nguoi_dung_id=pr.user_id
+ LEFT JOIN giang_vien gv ON gv.nguoi_dung_id=pr.user_id
+ LEFT JOIN can_bo_huong_dan cb ON cb.nguoi_dung_id=pr.user_id
+ WHERE pr.trang_thai='pending'
 )`;
 async function list(userId) {
  const {rows} = await pool.query(`${source}
@@ -44,11 +53,14 @@ async function list(userId) {
    GROUP BY gv.id,gv.ho_ten,dk.dot_thuc_tap_id,dt.hoc_ky,dt.nam_hoc HAVING COUNT(*)>=10
    ORDER BY dk.dot_thuc_tap_id,gv.id`);
  items.push(...capacity.rows.map(r=>({id:`LECTURER_CAPACITY:${r.id}:${r.dot_thuc_tap_id}`,type:'LECTURER_CAPACITY',title:'Giảng viên đủ 10/10',message:`Giảng viên ${r.ho_ten} đã đạt giới hạn ${r.total}/10 sinh viên (${r.hoc_ky} - ${r.nam_hoc}).`,count:r.total,link:'/admin/assignments',isRead:true,informational:true})));
- return {unreadCount: rows.filter(n=>!n.isRead&&n.type!=='INTERNSHIP_PERIOD_CLOSING').length,items};
+ const resetRows=rows.filter(n=>n.type==='PASSWORD_RESET_REQUEST');
+ const pendingPasswordResetCount=resetRows.length;
+ const unreadCount=rows.filter(n=>!n.isRead).length;
+ return {unreadCount,pendingPasswordResetCount,notificationCount:unreadCount-resetRows.filter(n=>!n.isRead).length+pendingPasswordResetCount,items:items.concat(resetRows.map(n=>({...n,link:n.target,count:1})))};
 }
 async function mark(userId, id) {
  const group=id?.match(/^(REGISTRATION_PENDING|ASSIGNMENT_PENDING):all$/);
- const match = id?.match(/^(REGISTRATION_PENDING|ASSIGNMENT_PENDING|INTERNSHIP_PERIOD_CLOSING):([1-9]\d{0,18})$/);
+ const match = id?.match(/^(REGISTRATION_PENDING|ASSIGNMENT_PENDING|INTERNSHIP_PERIOD_CLOSING|PASSWORD_RESET_REQUEST):([1-9]\d{0,18})$/);
  if(id && !group && (!match || BigInt(match[2])>9223372036854775807n)) throw Object.assign(new Error('ID thông báo không hợp lệ.'),{status:400});
  // One statement snapshots the eligible work and upserts only this user's receipts.
  const result = await pool.query(`${source} INSERT INTO thong_bao_admin_da_doc (nguoi_dung_id,loai,tham_chieu_id)

@@ -3,7 +3,8 @@ const bcrypt=require('bcryptjs'),pool=require('../src/config/database'),s=requir
 const reference=require('../src/services/referenceService');
 const eligibility=require('../src/services/registrationEligibility');
 const {tinhTrangThaiDotThucTap}=require('../src/utils/periodStatus');
-const names=['Nguyễn Minh Anh','Trần Hoàng Nam','Lê Ngọc Mai','Phạm Thanh Bình','Võ Minh Châu','Đặng Hải Đăng','Bùi Thu Hà','Đỗ Gia Huy','Hồ Ngọc Lan','Dương Tuấn Kiệt','Nguyễn Thảo Linh','Trần Đức Long','Lê Hoàng Minh','Phạm Bảo Ngọc','Võ Quỳnh Như','Đặng Minh Phúc','Bùi Anh Quân','Đỗ Thanh Tâm','Hồ Phương Thảo','Dương Quốc Việt'];
+const {sampleStudentBirthDate,sampleStudentName,sampleFullName,lecturerEmailFromName}=require('./realistic-sample-profiles');
+const names=Array.from({length:20},(_,i)=>sampleStudentName(100+i,i%3===1?'NU':'NAM'));
 async function seed(){
  const c=await pool.connect();let manifestWritten=false,commitAttempted=false;
  try{
@@ -35,10 +36,10 @@ async function seed(){
    let code;for(let serial=101;serial<=999;serial++){const next=prefix+String(serial).padStart(3,'0');if(!occupied.has(next)){code=next;break;}}
    if(!code)throw s.fail('Không còn MSSV demo phù hợp trong prefix reference đã chọn.');occupied.add(code);
    const input={maSinhVien:code,email:code+'@st.tvu.edu.vn',nganh:candidate.ten_nganh,lop:candidate.ma_lop,khoaHoc:String(candidate.khoa_nhap_hoc)};
-   await reference.validateStudent(c,input);students.push({...input,hoTen:names[i]});
+   await reference.validateStudent(c,input);students.push({...input,hoTen:names[i],ngaySinh:sampleStudentBirthDate(i,input.khoaHoc),gioiTinh:i%3===1?'NU':'NAM'});
   }
   const teacherCodes=refs.map((_,i)=>'DEMO-GV'+String(i+1).padStart(2,'0'));
-  const teacherEmails=refs.map((_,i)=>'demo.gv'+String(i+1).padStart(2,'0')+'@tvu.edu.vn');
+  const teacherEmails=refs.map((_,i)=>lecturerEmailFromName(sampleFullName(120+i,i%3===1?'NU':'NAM')));
   const emails=[...students.map(x=>x.email),...teacherEmails];
   if((await c.query('SELECT id FROM nguoi_dung WHERE lower(email)=ANY($1::text[])',[emails])).rows.length)throw s.fail('Email demo đã tồn tại ngoài manifest. Không ghi đè tài khoản.');
   if((await c.query('SELECT id FROM giang_vien WHERE ma_giang_vien=ANY($1::text[])',[teacherCodes])).rows.length)throw s.fail('Mã giảng viên demo đã tồn tại ngoài manifest.');
@@ -54,10 +55,10 @@ async function seed(){
   const start=year+'-10-01',finish=year+'-11-30';
   const opening=new Date(new Date(calendar.now).getTime()-60000),closing=new Date(year+'-09-24T17:00:00+07:00');
   const add=(table,data)=>s.insert(c,m,table,data);
-  const account=async(email,role,password)=>add('nguoi_dung',{email,mat_khau_hash:await bcrypt.hash(password,12),vai_tro:role,dang_hoat_dong:true});
-  for(let i=0;i<20;i++){const r=refs[i];await add('giang_vien',{nguoi_dung_id:await account(teacherEmails[i],'GIANG_VIEN','12345678'),ma_giang_vien:teacherCodes[i],ho_ten:r.ho_ten,bo_mon:r.khoa_don_vi,hoc_vi:r.hoc_vi,danh_muc_giang_vien_id:r.id,chuc_vu:r.chuc_vu,linh_vuc:r.linh_vuc});}
+  const account=async(email,role,password)=>add('nguoi_dung',{email,mat_khau_hash:await bcrypt.hash(password,12),vai_tro:role,dang_hoat_dong:true,must_change_password:false});
+  for(let i=0;i<20;i++){const r=refs[i],ngaySinh=`${1974+i}-0${i%9+1}-${String((i*3)%27+1).padStart(2,'0')}`,password=`${ngaySinh.slice(8,10)}${ngaySinh.slice(5,7)}${ngaySinh.slice(0,4)}`;await add('giang_vien',{nguoi_dung_id:await account(teacherEmails[i],'GIANG_VIEN',password),ma_giang_vien:teacherCodes[i],ho_ten:sampleFullName(120+i,i%3===1?'NU':'NAM'),ngay_sinh:ngaySinh,gioi_tinh:i%3===1?'NU':'NAM',bo_mon:r.khoa_don_vi,hoc_vi:r.hoc_vi,danh_muc_giang_vien_id:r.id,chuc_vu:r.chuc_vu,linh_vuc:r.linh_vuc});}
   const studentIds=[];
-  for(const r of students)studentIds.push(await add('sinh_vien',{nguoi_dung_id:await account(r.email,'SINH_VIEN',r.maSinhVien),ma_sinh_vien:r.maSinhVien,ho_ten:r.hoTen,lop:r.lop,nganh:r.nganh,khoa_hoc:r.khoaHoc}));
+  for(const r of students){const password=`${r.ngaySinh.slice(8,10)}${r.ngaySinh.slice(5,7)}${r.ngaySinh.slice(0,4)}`;studentIds.push(await add('sinh_vien',{nguoi_dung_id:await account(r.email,'SINH_VIEN',password),ma_sinh_vien:r.maSinhVien,ho_ten:r.hoTen,ngay_sinh:r.ngaySinh,gioi_tinh:r.gioiTinh,lop:r.lop,nganh:r.nganh,khoa_hoc:r.khoaHoc}));}
   const companies=[],supervisors=[];
   for(let i=0;i<2;i++){companies.push(await add('doanh_nghiep',{ten_doanh_nghiep:'Doanh nghiệp Demo '+(i+1),dia_chi:'Dữ liệu demo',email:companyEmails[i],linh_vuc_hoat_dong:'Đơn vị thực tập demo đa ngành'}));supervisors.push(await add('can_bo_huong_dan',{doanh_nghiep_id:companies[i],ho_ten:['Nguyễn Văn Hòa','Trần Minh Long'][i],email:'huongdan.demo'+(i+1)+'@example.com',chuc_vu:'Cán bộ hướng dẫn demo'}));}
   const dot={ngayBatDauDangKy:opening,ngayKetThucDangKy:closing,ngayBatDauThucTap:start,ngayKetThucThucTap:finish};

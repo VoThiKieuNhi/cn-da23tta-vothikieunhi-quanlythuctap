@@ -1,6 +1,8 @@
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
+const uploadedFilename = require('../utils/uploadedFilename');
+const objectStorage = require('./objectStorage');
 const ROOT = path.resolve(__dirname, '../../uploads/reports');
 const MAX_SIZE = 10 * 1024 * 1024;
 const TYPES = { '.pdf': 'application/pdf', '.doc': 'application/msword', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
@@ -35,18 +37,27 @@ async function resolveFile(stored) {
   if (!stat.isFile() || stat.isSymbolicLink() || (await fs.realpath(target)).toLowerCase() !== target.toLowerCase()) throw fail('Tệp báo cáo không hợp lệ.');
   return target;
 }
+async function read(stored) {
+  if (typeof stored !== 'string' || !/^reports\/report_[1-9]\d*_\d+_[0-9a-f-]{36}\.(pdf|doc|docx)$/.test(stored)) throw fail('Tệp báo cáo không hợp lệ.');
+  if (objectStorage.enabled) return objectStorage.get(stored);
+  return fs.readFile(await resolveFile(stored));
+}
 async function save(file, registrationId) {
   const ext = validate(file);
   if (!/^[1-9]\d*$/.test(String(registrationId))) throw fail('Đăng ký không hợp lệ.');
   const name = `report_${registrationId}_${Date.now()}_${randomUUID()}${ext}`;
-  const target = path.join(await root(), name);
-  try { await fs.writeFile(target, file.buffer, { flag: 'wx' }); }
-  catch (error) { if (error.code !== 'EEXIST') await fs.unlink(target).catch(() => {}); throw error; }
-  const original = path.basename(file.originalname.replace(/\\/g, '/')).replace(/[\x00-\x1f\x7f]/g, '').slice(0, 255);
-  return { stored: `reports/${name}`, name: original || `bao-cao${ext}` };
+  const stored = `reports/${name}`;
+  if (objectStorage.enabled) await objectStorage.put(stored, file.buffer, TYPES[ext]);
+  else {
+    const target = path.join(await root(), name);
+    try { await fs.writeFile(target, file.buffer, { flag: 'wx' }); }
+    catch (error) { if (error.code !== 'EEXIST') await fs.unlink(target).catch(() => {}); throw error; }
+  }
+  return { stored, name: uploadedFilename(file.originalname, `bao-cao${ext}`), size: file.buffer.length };
 }
 async function remove(stored) {
   if (!stored) return;
+  if (objectStorage.enabled) return objectStorage.remove(stored);
   try { await fs.unlink(await resolveFile(stored)); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
@@ -54,4 +65,4 @@ async function cleanup(stored) {
   try { await remove(stored); }
   catch { console.error('REPORT FILE CLEANUP: Không thể dọn tệp báo cáo; cần kiểm tra thư mục uploads/reports.'); }
 }
-module.exports = { ROOT, MAX_SIZE, TYPES, checkType, validate, save, resolveFile, remove, cleanup };
+module.exports = { ROOT, MAX_SIZE, TYPES, checkType, validate, save, resolveFile, read, remove, cleanup };

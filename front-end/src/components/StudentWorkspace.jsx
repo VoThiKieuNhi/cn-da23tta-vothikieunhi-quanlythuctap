@@ -1,8 +1,25 @@
 import { useStudentWorkspace, registrationLabels, formatDate, internshipSteps } from '../utils/studentWorkspace'
-export function StudentHeader({ title, subtitle, children }) { return <div className="student-page-heading"><div><h1>{title}</h1><p>{subtitle}</p></div>{children}</div> }
-export function StudentCard({ title, icon, children, className = '' }) { return <section className={`sw-card ${className}`}><header><h2>{title}</h2>{icon && <i className={`bi bi-${icon}`} aria-hidden="true" />}</header>{children}</section> }
-export function EmptyState({ text = 'Chưa có dữ liệu', icon = 'inbox', detail }) { return <div className="sw-empty"><i className={`bi bi-${icon}`} aria-hidden="true" /><p>{text}</p>{detail && <small>{detail}</small>}</div> }
-export function StudentStats({ items }) { return <div className="sw-stat-grid">{items.map(({ label, value, detail, icon, tone = 'blue' }) => <section className="sw-stat" key={label}><span className={`sw-stat-icon ${tone}`}><i className={`bi bi-${icon}`} aria-hidden="true" /></span><div><h2>{label}</h2><strong>{value ?? 'Chưa có dữ liệu'}</strong>{detail && <small>{detail}</small>}</div></section>)}</div> }
-export function WorkspaceBoundary({ children }) { const { state, refresh } = useStudentWorkspace(); if (state.loading) return <div className="admin-loading" role="status"><span className="spinner-border spinner-border-sm text-primary" /><p>Đang tải dữ liệu thực tập...</p></div>; if (state.error) return <section className="sw-card"><div className="sw-empty" role="alert"><p>{state.error}</p><button className="btn btn-primary" onClick={refresh}>Thử lại</button></div></section>; return children(state.data) }
-export function StudentTimeline({ data }) { return <ol className="sw-timeline">{internshipSteps(data).map(step => <li key={step.label} className={step.done ? 'complete' : ''}><span><i className={`bi bi-${step.done ? 'check-lg' : 'circle'}`} aria-hidden="true" /></span><div><strong>{step.label}</strong><small>{step.note}</small></div></li>)}</ol> }
-export function RegistrationFacts({ data }) { const r = data.registration; if (!r) return <EmptyState text="Bạn chưa có đăng ký thực tập." />; return <dl className="sw-facts">{[['Doanh nghiệp', r.tenDoanhNghiep], ['Địa chỉ', r.diaChi], ['Thời gian thực tập', `${formatDate(r.ngayBatDau)} – ${formatDate(r.ngayKetThuc)}`], ['Giảng viên hướng dẫn', data.lecturers.map(x => x.hoTen).join(', ') || 'Chưa phân công'], ['Trạng thái thực tập', registrationLabels[r.trangThai]], ['Vị trí', r.viTriThucTap]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Chưa có dữ liệu'}</dd></div>)}</dl> }
+import { EmptyState as UiEmptyState, PageHeader, Panel, SkeletonCard, SkeletonStats, StatCard, StatGrid, Timeline, Button } from './ui'
+
+export function StudentHeader({ title, subtitle, children }) { return <PageHeader title={title} subtitle={subtitle} actions={children} /> }
+export function StudentCard({ title, icon, children, className = '' }) { return <Panel title={title} icon={icon} className={className}>{children}</Panel> }
+export function EmptyState({ text = 'Chưa có dữ liệu', icon = 'inbox', detail }) { return <UiEmptyState compact icon={icon} title={text} description={detail} /> }
+export function StudentStats({ items }) {
+  return <StatGrid>{items.map(({ label, value, detail, icon, tone = 'blue' }) => <StatCard key={label} label={label} value={value ?? null} hint={detail} icon={icon} tone={tone} />)}</StatGrid>
+}
+export function WorkspaceBoundary({ children }) {
+  const { state, refresh } = useStudentWorkspace()
+  if (state.loading) return <><SkeletonStats /><SkeletonCard lines={4} /></>
+  if (state.error) return <Panel><UiEmptyState tone="error" icon="exclamation-circle" title="Không thể tải dữ liệu" description={state.error} action={<Button icon="arrow-clockwise" onClick={refresh}>Thử lại</Button>} /></Panel>
+  return children(state.data)
+}
+export function StudentTimeline({ data }) {
+  const steps = internshipSteps(data)
+  const firstOpen = steps.findIndex(step => !step.done)
+  return <Timeline steps={steps.map((step, i) => ({ title: step.label, note: step.note, state: step.done ? 'done' : i === firstOpen ? 'current' : 'todo' }))} />
+}
+export function RegistrationFacts({ data }) {
+  const r = data.registration
+  if (!r) return <EmptyState text="Bạn chưa có đăng ký thực tập." />
+  return <dl className="info-list">{[['Doanh nghiệp', r.tenDoanhNghiep], ['Địa chỉ', r.diaChi], ['Thời gian thực tập', `${formatDate(r.ngayBatDau)} – ${formatDate(r.ngayKetThuc)}`], ['Giảng viên hướng dẫn', data.lecturers.map(x => x.hoTen).join(', ') || 'Chưa phân công'], ['Trạng thái thực tập', registrationLabels[r.trangThai]], ['Vị trí', r.viTriThucTap]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Chưa có dữ liệu'}</dd></div>)}</dl>
+}

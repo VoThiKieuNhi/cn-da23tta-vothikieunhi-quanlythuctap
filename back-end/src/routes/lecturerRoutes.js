@@ -1,6 +1,7 @@
 const router=require('express').Router();
 const progress=require('../controllers/progressController');
 router.use(require('../middleware/xacThuc'),require('../middleware/phanQuyen')('GIANG_VIEN'));
+router.get('/mentor-evaluations',require('../controllers/mentorController').lecturerList);
 const evaluations=require('../controllers/evaluationController');
 router.get('/evaluations',evaluations.list);
 router.get('/evaluations/:registrationId',evaluations.detail);

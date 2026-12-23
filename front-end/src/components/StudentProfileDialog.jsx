@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import api from '../services/api'
+import Icon from '../components/ui/Icon'
 
 export default function StudentProfileDialog({ student, onClose, onSaved }) {
   const ref = useRef(null), saving = useRef(false)
@@ -19,7 +20,7 @@ export default function StudentProfileDialog({ student, onClose, onSaved }) {
     finally { saving.current = false; setBusy(false) }
   }
   return <dialog ref={ref} className="student-modal" aria-labelledby="profile-edit-title" onCancel={e => { e.preventDefault(); if (!busy) onClose() }}>
-    <header><h2 id="profile-edit-title">Cập nhật thông tin cá nhân</h2><button className="admin-icon-button" disabled={busy} onClick={onClose} aria-label="Đóng"><i className="bi bi-x-lg" /></button></header>
+    <header><h2 id="profile-edit-title">Cập nhật thông tin cá nhân</h2><button className="admin-icon-button" disabled={busy} onClick={onClose} aria-label="Đóng"><Icon name="x-lg" /></button></header>
     <form onSubmit={submit}><div className="student-modal-body">{error && <div className="alert alert-danger" role="alert">{error}</div>}<div className="student-form-grid">
       <div><label className="form-label" htmlFor="profile-phone">Số điện thoại</label><input id="profile-phone" className="form-control" name="soDienThoai" type="tel" maxLength={10} pattern="0[0-9]{9}" required disabled={busy} value={form.soDienThoai} onChange={change} /></div>
       <div><label className="form-label" htmlFor="profile-birth">Ngày sinh</label><input id="profile-birth" className="form-control" name="ngaySinh" type="date" min="0001-01-01" max={today} required disabled={busy} value={form.ngaySinh} onChange={change} /></div>

@@ -1,4 +1,4 @@
-const { emailError, isValidPhone, passwordError, messages } = require('../utils/validators');
+const { emailError, isValidPhone, messages } = require('../utils/validators');
 const validLecturerName = require('../utils/lecturerName');
 const bcrypt = require('bcryptjs');
 const pool = require('../config/database');
@@ -6,6 +6,7 @@ const reference = require('../services/referenceService');
 
 const fields = `gv.id, gv.ma_giang_vien AS "maGiangVien", gv.ho_ten AS "hoTen", nd.email,
   gv.so_dien_thoai AS "soDienThoai", gv.bo_mon AS "boMon", gv.hoc_vi AS "hocVi",
+  to_char(gv.ngay_sinh, 'YYYY-MM-DD') AS "ngaySinh", gv.gioi_tinh AS "gioiTinh",
   nd.dang_hoat_dong AS "dangHoatDong", gv.ngay_tao AS "ngayTao",gv.danh_muc_giang_vien_id AS "danhMucGiangVienId",COALESCE(dm.khoa_don_vi,gv.bo_mon) AS "khoaDonVi",CASE WHEN dm.id IS NULL THEN gv.chuc_vu ELSE dm.chuc_vu END AS "chucVu",CASE WHEN dm.id IS NULL THEN gv.linh_vuc ELSE dm.linh_vuc END AS "linhVuc"`;
 const joined = 'FROM giang_vien gv JOIN nguoi_dung nd ON nd.id = gv.nguoi_dung_id LEFT JOIN danh_muc_giang_vien_tvu dm ON dm.id=gv.danh_muc_giang_vien_id';
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -32,9 +33,18 @@ function input(body, creating) {
   data.danhMucGiangVienId = manual ? null : reference.id(referenceId);
   if(manual && !validLecturerName(data.hoTen)) throw fail(400,'Họ tên phải có ít nhất 2 từ, chỉ gồm chữ và khoảng trắng, không chứa dữ liệu rác.');
   if(manual && !data.boMon) throw fail(400,'Vui lòng chọn hoặc nhập khoa / đơn vị.');
+  if (typeof body.ngaySinh !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.ngaySinh)) throw fail(400, 'Ngày sinh là bắt buộc và phải theo định dạng hợp lệ.');
+  const birthDate = new Date(`${body.ngaySinh}T00:00:00.000Z`);
+  if (!Number.isFinite(birthDate.getTime()) || birthDate.toISOString().slice(0,10) !== body.ngaySinh || body.ngaySinh > new Date().toISOString().slice(0,10)) throw fail(400, 'Ngày sinh không hợp lệ.');
+  data.ngaySinh = body.ngaySinh;
+  data.gioiTinh = body.gioiTinh || null;
+  if (data.gioiTinh && !['NAM','NU','KHAC'].includes(data.gioiTinh)) throw fail(400, 'Giới tính không hợp lệ.');
+  if (creating && !data.gioiTinh) throw fail(400, 'Vui lòng chọn giới tính.');
+  if (body.password !== undefined || body.confirmPassword !== undefined) throw fail(400, 'Mật khẩu được tạo tự động từ ngày sinh.');
   if (creating) {
-    if (passwordError(body.password)) throw fail(400, passwordError(body.password));
-    data.password = body.password;
+    if (body.dangHoatDong !== undefined && typeof body.dangHoatDong !== 'boolean') throw fail(400, 'Trạng thái tài khoản không hợp lệ.');
+    data.dangHoatDong = body.dangHoatDong ?? true;
+    data.password = `${data.ngaySinh.slice(8,10)}${data.ngaySinh.slice(5,7)}${data.ngaySinh.slice(0,4)}`;
   } else {
     if (typeof body.dangHoatDong !== 'boolean') throw fail(400, 'Trạng thái tài khoản không hợp lệ.');
     data.dangHoatDong = body.dangHoatDong;
@@ -108,9 +118,9 @@ async function create(req,res) {
     const record=await transaction(async client=>{
       if(d.danhMucGiangVienId) await reference.applyLecturer(client,d);
       await checkDuplicates(client,d);
-      const account=await client.query('INSERT INTO nguoi_dung (email,mat_khau_hash,vai_tro,dang_hoat_dong) VALUES ($1,$2,$3,$4) RETURNING id',[d.email,hash,'GIANG_VIEN',true]);
-      const lecturer=await client.query(`INSERT INTO giang_vien (nguoi_dung_id,ma_giang_vien,ho_ten,so_dien_thoai,bo_mon,hoc_vi,danh_muc_giang_vien_id,chuc_vu,linh_vuc)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,[account.rows[0].id,d.maGiangVien,d.hoTen,d.soDienThoai,d.boMon,d.hocVi,d.danhMucGiangVienId,d.chucVu,d.linhVuc]);
+      const account=await client.query('INSERT INTO nguoi_dung (email,mat_khau_hash,vai_tro,dang_hoat_dong,must_change_password) VALUES ($1,$2,$3,$4,false) RETURNING id',[d.email,hash,'GIANG_VIEN',d.dangHoatDong]);
+      const lecturer=await client.query(`INSERT INTO giang_vien (nguoi_dung_id,ma_giang_vien,ho_ten,so_dien_thoai,bo_mon,hoc_vi,danh_muc_giang_vien_id,chuc_vu,linh_vuc,ngay_sinh,gioi_tinh)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,[account.rows[0].id,d.maGiangVien,d.hoTen,d.soDienThoai,d.boMon,d.hocVi,d.danhMucGiangVienId,d.chucVu,d.linhVuc,d.ngaySinh,d.gioiTinh]);
       return getRecord(client,lecturer.rows[0].id);
     });
     res.status(201).json({success:true,data:record,message:'Thêm giảng viên thành công.'});
@@ -123,7 +133,7 @@ async function update(req,res) {
       const userId=await lockRecord(client,id);await checkDuplicates(client,d,id,userId);
       if(d.danhMucGiangVienId) await reference.applyLecturer(client,d);
       await client.query('UPDATE nguoi_dung SET email=$1,dang_hoat_dong=$2,ngay_cap_nhat=NOW() WHERE id=$3',[d.email,d.dangHoatDong,userId]);
-      await client.query(`UPDATE giang_vien SET ma_giang_vien=$1,ho_ten=$2,so_dien_thoai=$3,bo_mon=$4,hoc_vi=$5,danh_muc_giang_vien_id=$7,chuc_vu=$8,linh_vuc=$9,ngay_cap_nhat=NOW() WHERE id=$6`,[d.maGiangVien,d.hoTen,d.soDienThoai,d.boMon,d.hocVi,id,d.danhMucGiangVienId,d.chucVu,d.linhVuc]);
+      await client.query(`UPDATE giang_vien SET ma_giang_vien=$1,ho_ten=$2,so_dien_thoai=$3,bo_mon=$4,hoc_vi=$5,danh_muc_giang_vien_id=$7,chuc_vu=$8,linh_vuc=$9,ngay_sinh=$10,gioi_tinh=$11,ngay_cap_nhat=NOW() WHERE id=$6`,[d.maGiangVien,d.hoTen,d.soDienThoai,d.boMon,d.hocVi,id,d.danhMucGiangVienId,d.chucVu,d.linhVuc,d.ngaySinh,d.gioiTinh]);
       return getRecord(client,id);
     });
     res.json({success:true,data:record,message:'Cập nhật giảng viên thành công.'});

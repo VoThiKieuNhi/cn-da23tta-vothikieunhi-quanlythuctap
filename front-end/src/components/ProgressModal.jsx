@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDate } from '../utils/studentWorkspace'
+import Icon from '../components/ui/Icon'
 
 export default function ProgressModal({ mode, row, onClose, onSave }) {
   const dialog = useRef(null), saving = useRef(false)
@@ -21,7 +22,7 @@ export default function ProgressModal({ mode, row, onClose, onSave }) {
     finally { saving.current = false; setBusy(false) }
   }
   return <dialog ref={dialog} className="student-modal progress-modal" aria-labelledby="progress-modal-title" onCancel={e => { e.preventDefault(); close() }}>
-    <header><h2 id="progress-modal-title">{title}</h2><button className="btn" type="button" onClick={close} disabled={busy} aria-label="Đóng"><i className="bi bi-x-lg" /></button></header>
+    <header><h2 id="progress-modal-title">{title}</h2><button className="btn" type="button" onClick={close} disabled={busy} aria-label="Đóng"><Icon name="x-lg" /></button></header>
     <form onSubmit={submit}><div className="student-modal-body">
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {edit ? <>

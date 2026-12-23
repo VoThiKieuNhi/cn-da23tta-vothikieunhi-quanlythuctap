@@ -2,7 +2,7 @@ const pool = require('../config/database');
 const files = require('../services/reportFiles');
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const fields = `bc.id,bc.dang_ky_thuc_tap_id AS "registrationId",bc.ten_bao_cao AS "tenBaoCao",bc.ten_file AS "tenFile",
- bc.ngay_nop AT TIME ZONE 'Asia/Ho_Chi_Minh' AS "ngayNop",bc.trang_thai AS "trangThai",
+ bc.kich_thuoc_bytes AS "kichThuocBytes",bc.ngay_nop AT TIME ZONE 'Asia/Ho_Chi_Minh' AS "ngayNop",bc.trang_thai AS "trangThai",
  bc.ngay_cap_nhat AT TIME ZONE 'Asia/Ho_Chi_Minh' AS "ngayCapNhat",bc.nhan_xet_giang_vien AS "nhanXetGiangVien"`;
 const privateFields = `${fields},bc.duong_dan_file AS "storedPath"`;
 function id(value) { const v = String(value ?? ''); if (!/^[1-9]\d{0,18}$/.test(v) || BigInt(v) > 9223372036854775807n) throw fail(400, 'ID không hợp lệ.'); return v; }
@@ -85,9 +85,9 @@ async function studentWrite(req, res) {
       } else if (!['DA_NOP', 'CAN_CHINH_SUA'].includes(report.trangThai)) throw fail(409, 'Báo cáo đã duyệt không được chỉnh sửa.');
       const uploaded = req.file ? await files.save(req.file, reg.id) : null;
       newPath = uploaded?.stored;
-      if (create) return (await c.query(`INSERT INTO bao_cao_thuc_tap AS bc (dang_ky_thuc_tap_id,ten_bao_cao,ten_file,duong_dan_file,ngay_nop,trang_thai) VALUES ($1,$2,$3,$4,CURRENT_TIMESTAMP,'DA_NOP') RETURNING ${fields}`, [reg.id, title, uploaded.name, uploaded.stored])).rows[0];
+      if (create) return (await c.query(`INSERT INTO bao_cao_thuc_tap AS bc (dang_ky_thuc_tap_id,ten_bao_cao,ten_file,duong_dan_file,kich_thuoc_bytes,ngay_nop,trang_thai) VALUES ($1,$2,$3,$4,$5,CURRENT_TIMESTAMP,'DA_NOP') RETURNING ${fields}`, [reg.id, title, uploaded.name, uploaded.stored, uploaded.size])).rows[0];
       if (uploaded) oldPath = report.storedPath;
-      return (await c.query(`UPDATE bao_cao_thuc_tap AS bc SET ten_bao_cao=$1,ten_file=$2,duong_dan_file=$3,ngay_nop=CURRENT_TIMESTAMP,trang_thai='DA_NOP',ngay_cap_nhat=CURRENT_TIMESTAMP WHERE bc.id=$4 AND bc.dang_ky_thuc_tap_id=$5 RETURNING ${fields}`, [title, uploaded?.name || report.tenFile, uploaded?.stored || report.storedPath, reportId, reg.id])).rows[0];
+      return (await c.query(`UPDATE bao_cao_thuc_tap AS bc SET ten_bao_cao=$1,ten_file=$2,duong_dan_file=$3,kich_thuoc_bytes=COALESCE($4,bc.kich_thuoc_bytes),ngay_nop=CURRENT_TIMESTAMP,trang_thai='DA_NOP',ngay_cap_nhat=CURRENT_TIMESTAMP WHERE bc.id=$5 AND bc.dang_ky_thuc_tap_id=$6 RETURNING ${fields}`, [title, uploaded?.name || report.tenFile, uploaded?.stored || report.storedPath, uploaded?.size || null, reportId, reg.id])).rows[0];
     });
     // Commit the new database reference before removing the old file. Failed SQL removes only the new file.
     newPath = null;
@@ -95,8 +95,8 @@ async function studentWrite(req, res) {
     res.status(create ? 201 : 200).json({ success: true, data: result, message: remove ? 'Đã xóa báo cáo.' : 'Đã nộp báo cáo thực tập.' });
   } catch (error) { if (newPath) await files.cleanup(newPath); errorResponse(res, error); }
 }
-const lecturerJoin = `FROM bao_cao_thuc_tap bc JOIN dang_ky_thuc_tap dk ON dk.id=bc.dang_ky_thuc_tap_id JOIN sinh_vien sv ON sv.id=dk.sinh_vien_id JOIN doanh_nghiep dn ON dn.id=dk.doanh_nghiep_id JOIN phan_cong_giang_vien pc ON pc.dang_ky_thuc_tap_id=dk.id JOIN giang_vien gv ON gv.id=pc.giang_vien_id`;
-const studentFields = `sv.ma_sinh_vien AS "maSinhVien",sv.ho_ten AS "hoTen",sv.lop,sv.nganh,dn.ten_doanh_nghiep AS "tenDoanhNghiep"`;
+const lecturerJoin = `FROM bao_cao_thuc_tap bc JOIN dang_ky_thuc_tap dk ON dk.id=bc.dang_ky_thuc_tap_id JOIN sinh_vien sv ON sv.id=dk.sinh_vien_id JOIN doanh_nghiep dn ON dn.id=dk.doanh_nghiep_id JOIN dot_thuc_tap dt ON dt.id=dk.dot_thuc_tap_id JOIN phan_cong_giang_vien pc ON pc.dang_ky_thuc_tap_id=dk.id JOIN giang_vien gv ON gv.id=pc.giang_vien_id LEFT JOIN LATERAL (SELECT dg.id,dg.cong_bo FROM danh_gia_thuc_tap dg WHERE dg.dang_ky_thuc_tap_id=dk.id ORDER BY dg.ngay_danh_gia DESC,dg.id DESC LIMIT 1) dg ON true LEFT JOIN LATERAL (SELECT dm.trang_thai,dm.cong_bo FROM danh_gia_mentor dm WHERE dm.dang_ky_thuc_tap_id=dk.id AND dm.trang_thai='SUBMITTED' ORDER BY dm.ngay_gui DESC NULLS LAST,dm.id DESC LIMIT 1) mentor_eval ON true`;
+const studentFields = `sv.ma_sinh_vien AS "maSinhVien",sv.ho_ten AS "hoTen",sv.lop,sv.nganh,dn.ten_doanh_nghiep AS "tenDoanhNghiep",dk.trang_thai AS "trangThaiDangKy",dt.id AS "dotThucTapId",dt.hoc_ky AS "hocKy",dt.nam_hoc AS "namHoc",dg.id AS "evaluationId",dg.cong_bo AS "evaluationPublished",mentor_eval.trang_thai AS "mentorEvaluationStatus",mentor_eval.cong_bo AS "mentorEvaluationPublished"`;
 async function assignedReport(c, userId, reportId) {
   const row = (await c.query(`SELECT ${privateFields},${studentFields} ${lecturerJoin} WHERE gv.nguoi_dung_id=$1 AND bc.id=$2 FOR UPDATE OF dk,bc FOR SHARE OF pc`, [userId, reportId])).rows[0];
   if (!row) throw fail(403, 'Bạn không được phân công hướng dẫn sinh viên của báo cáo này.');
@@ -108,7 +108,12 @@ async function lecturerList(req, res) {
     if (typeof search !== 'string' || search.length > 200 || typeof status !== 'string' || status && !['DA_NOP', 'CAN_CHINH_SUA', 'DA_DUYET'].includes(status)) throw fail(400, 'Bộ lọc báo cáo không hợp lệ.');
     const pattern = '%' + search.trim().replace(/[\\%_]/g, '\\$&') + '%';
     const result = await pool.query(`SELECT ${fields},${studentFields} ${lecturerJoin} WHERE gv.nguoi_dung_id=$1 AND ($2='' OR bc.trang_thai=$2) AND (sv.ma_sinh_vien ILIKE $3 OR sv.ho_ten ILIKE $3 OR bc.ten_bao_cao ILIKE $3) ORDER BY bc.ngay_nop DESC,bc.id DESC`, [req.user.id, status, pattern]);
-    res.json({ success: true, data: result.rows });
+    const data = result.rows.map(row => {
+      const eligible = ['DA_DUYET','DANG_THUC_TAP','HOAN_THANH'].includes(row.trangThaiDangKy) && row.trangThai === 'DA_DUYET';
+      return { ...row, evaluationStatus: row.evaluationId ? (row.evaluationPublished ? 'DA_CONG_BO' : 'DA_CHAM') : eligible ? 'CHUA_CHAM' : 'CHO_DU_DIEU_KIEN', canEvaluate: eligible && !row.evaluationId,
+        eligibilityReason: row.evaluationId ? null : !['DA_DUYET','DANG_THUC_TAP','HOAN_THANH'].includes(row.trangThaiDangKy) ? 'Đăng ký thực tập chưa được duyệt.' : row.trangThai !== 'DA_DUYET' ? 'Báo cáo cuối kỳ chưa được duyệt.' : null };
+    });
+    res.json({ success: true, data });
   } catch (error) { errorResponse(res, error); }
 }
 async function lecturerDetail(req, res) {
@@ -129,10 +134,10 @@ async function lecturerWrite(req, res) {
 async function download(req, res) {
   try {
     const row = await transaction(async c => req.user.vaiTro === 'SINH_VIEN' ? (await ownReport(c, req.user.id, id(req.params.id))).report : assignedReport(c, req.user.id, id(req.params.id)));
-    let target;
-    try { target = await files.resolveFile(row.storedPath); } catch (error) { if (error.code === 'ENOENT') throw fail(404, 'Tệp báo cáo không còn trên hệ thống.'); throw error; }
+    let contents;
+    try { contents = await files.read(row.storedPath); } catch (error) { if (error.code === 'ENOENT') throw fail(404, 'Tệp báo cáo không còn trên hệ thống.'); throw error; }
     res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
-    res.download(target, row.tenFile, error => { if (error && !res.headersSent) errorResponse(res, fail(404, 'Không thể tải tệp báo cáo.')); });
+    res.attachment(row.tenFile).send(contents);
   } catch (error) { errorResponse(res, error); }
 }
 module.exports = { studentList, studentWrite, lecturerList, lecturerDetail, lecturerWrite, download, permission };

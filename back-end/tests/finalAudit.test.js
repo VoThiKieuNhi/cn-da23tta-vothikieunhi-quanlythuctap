@@ -13,14 +13,15 @@ require.cache[database] = { id: database, filename: database, loaded: true, expo
 } };
 const auth = require('../src/controllers/authController');
 
-test('all three roles use database role despite forged login role; me never exposes hash', async () => {
+test('all four roles use database role despite forged login fields; Admin uses the separate login handler', async () => {
   const password = 'audit-password-only';
   const hash = await bcrypt.hash(password, 4);
-  for (const role of ['ADMIN', 'SINH_VIEN', 'GIANG_VIEN']) {
-    account = { id: 1, email: 'audit@tvu.edu.vn', vai_tro: role, dang_hoat_dong: true, mat_khau_hash: hash };
+  for (const [role,email] of [['ADMIN','audit@tvu.edu.vn'],['SINH_VIEN','audit@st.tvu.edu.vn'],['GIANG_VIEN','audit@tvu.edu.vn'],['MENTOR','audit@company.vn']]) {
+    account = { id: 1, email, vai_tro: role, dang_hoat_dong: true, mat_khau_hash: hash };
     let result;
     const res = { status(code) { assert.equal(code, 200); return this; }, json(value) { result = value; } };
-    await auth.login({ body: { email: account.email, password, vaiTro: 'DOANH_NGHIEP', role: 'ADMIN' } }, res);
+    const handler = role === 'ADMIN' ? auth.loginAdmin : auth.login;
+    await handler({ body: { email: account.email, password, vaiTro: 'ADMIN', role: 'ADMIN' } }, res);
     assert.equal(jwt.verify(result.token, process.env.JWT_SECRET).vaiTro, role);
     assert.equal(result.user.vaiTro, role);
     await auth.me({ user: { id: 1 } }, res);

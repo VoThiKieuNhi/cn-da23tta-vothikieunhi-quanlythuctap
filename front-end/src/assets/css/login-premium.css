@@ -19,23 +19,7 @@
 .login-premium .lp-card h1 span { display:block; font-size:29px; color:#1677ff; margin-top:3px; }
 .login-premium .lp-university { font-size:16px; color:#64748b; margin:9px 0 8px; }
 .login-premium .lp-tagline { font:italic 14px/1.5 'Inter','Segoe UI',sans-serif; color:#64748b; margin:0; }
-.login-premium .lp-role-picker { padding:0; margin:0; border:0; min-width:0; }
-.login-premium .lp-role-picker legend, .login-premium .lp-form-title { float:none; width:auto; font:600 15px/1.4 'Inter',sans-serif; color:#062b58; margin:0 0 10px; }
-.login-premium .lp-roles { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
-.login-premium .lp-role { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; height:158px; padding:12px; border:1px solid #e2e8f0; border-radius:16px; background:#fff; color:#062b58; text-align:center; cursor:pointer; transition:transform .2s,box-shadow .2s,border-color .2s,background .2s; }
-.login-premium .lp-role input { position:absolute; right:12px; top:12px; width:17px; height:17px; margin:0; accent-color:#1677ff; cursor:pointer; }
-.login-premium .lp-role.lecturer input { accent-color:#10b981; }
-.login-premium .lp-role-avatar { display:grid; place-items:center; width:50px; height:50px; border-radius:50%; background:#e7f2ff; color:#1677ff; }
-.login-premium .lp-role-avatar i { font-size:29px; line-height:1; }
-.login-premium .lp-role.lecturer .lp-role-avatar { background:#e7f8f1; color:#10a777; }
-.login-premium .lp-role strong { font-size:17px; font-weight:700; }
-.login-premium .lp-role-description { max-width:205px; font-size:12.5px; line-height:1.5; color:#64748b; }
-.login-premium .lp-role.student.selected { border-color:#1677ff; background:#eff6ff; }
-.login-premium .lp-role.lecturer.selected { border-color:#10b981; background:#ecfdf5; }
-.login-premium .lp-role-picker:not(:disabled) .lp-role:hover { border-color:#93c5fd; transform:translateY(-2px); box-shadow:0 5px 14px #062b580b; }
-.login-premium .lp-role:has(input:focus-visible) { outline:2px solid #1677ff; outline-offset:3px; }
-.login-premium .lp-role-picker:disabled .lp-role { opacity:.65; cursor:wait; }
-.login-premium .lp-form-title { padding-top:14px; border-top:1px solid #e2e8f0; }
+.login-premium .lp-form-title { float:none; width:auto; font:600 15px/1.4 'Inter',sans-serif; color:#062b58; margin:0 0 10px; padding-top:14px; border-top:1px solid #e2e8f0; }
 .login-premium .lp-field { margin-bottom:4px; }
 .login-premium .lp-field>label { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; white-space:nowrap; opacity:0; }
 .login-premium .lp-input { display:flex; align-items:center; gap:10px; padding:0 14px; height:48px; border:1px solid #d8e1ed; border-radius:11px; background:#fff; transition:border-color .2s,box-shadow .2s; }
@@ -66,7 +50,6 @@
 @media(max-width:1100px) { .login-premium .lp-card { right:24px; width:440px; padding:24px; }.login-premium .lp-card h1 { font-size:25px; }.login-premium .lp-card h1 span { font-size:25px; }.login-premium .lp-brand strong { font-size:27px; }.login-premium .lp-brand span { font-size:13px; }.login-premium .lp-brand small { font-size:30px; } }
 @media(max-width:850px) and (min-width:768px) { .login-premium .lp-card { width:350px; right:24px; padding:24px; }.login-premium .lp-brand strong { font-size:24px; } }
 @media(max-width:767px) { .login-premium .lp-mobile-logo { display:flex; justify-content:center; margin-bottom:16px; } .login-premium .lp-background { left:0; width:100%; }.login-premium::before { content:''; position:absolute; inset:0; z-index:1; background:rgba(3,31,66,.65); }.login-premium .lp-brand-panel, .login-premium .lp-separator { display:none; }.login-premium .lp-card { z-index:2; width:calc(100% - 32px); max-width:550px; right:0; left:0; margin:0 auto; padding:24px; } }
-@media(max-width:850px) { .login-premium .lp-card h1, .login-premium .lp-card h1 span { font-size:23px; } .login-premium .lp-role-description { font-size:12px; } .login-premium .lp-roles { gap:10px; } .login-premium .lp-role { padding:10px 8px; } }
-@media(max-width:359px) { .login-premium .lp-roles { grid-template-columns:1fr; } .login-premium .lp-role { height:150px; } }
+@media(max-width:850px) { .login-premium .lp-card h1, .login-premium .lp-card h1 span { font-size:23px; } }
 @media(prefers-reduced-motion:reduce) { .login-premium *, .login-premium *::before, .login-premium *::after { animation:none !important; stroke-dashoffset:0 !important; transition-duration:.01ms !important; } }
 

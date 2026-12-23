@@ -74,7 +74,7 @@ async function seedDiemHanh(){
   const m=await s.readManifest();
   if(!m||m.profile!=='multi-major-20-v2'||JSON.stringify(m.database)!==JSON.stringify(await s.identity(c)))throw s.fail('Không có manifest demo đúng database.');
   original=JSON.stringify(m,null,2);
-  const account=(await c.query("SELECT id,vai_tro,dang_hoat_dong FROM nguoi_dung WHERE lower(email)=$1 FOR UPDATE",['diemhanh@tvu.edu.vn'])).rows[0];
+  const account=(await c.query("SELECT id,vai_tro,dang_hoat_dong,mat_khau_hash FROM nguoi_dung WHERE lower(email)=$1 FOR UPDATE",['diemhanh@tvu.edu.vn'])).rows[0];
   if(account&&account.vai_tro!=='GIANG_VIEN')throw s.fail('Email Điểm Hạnh thuộc vai trò khác; không ghi đè.');
   // The existing demo account was renamed explicitly by the user. Reconcile only
   // this account's email; verify its original creation fingerprint and all other roots.
@@ -89,14 +89,17 @@ async function seedDiemHanh(){
   };
   const targetRecords=[];
   const addTarget=(table,data)=>s.insert(c,{records:targetRecords},table,data);
+  if(account&&!account.dang_hoat_dong)throw s.fail('Tài khoản Điểm Hạnh đang ngừng hoạt động; không tự mở khóa.');
   let userId=account?.id;
-  if(!userId)userId=await addTarget('nguoi_dung',{email:'diemhanh@tvu.edu.vn',mat_khau_hash:await require('bcryptjs').hash('12345678',12),vai_tro:'GIANG_VIEN',dang_hoat_dong:true});
-  let lecturer=(await c.query('SELECT id FROM giang_vien WHERE nguoi_dung_id=$1 FOR UPDATE',[userId])).rows[0];
+  if(!userId)userId=await addTarget('nguoi_dung',{email:'diemhanh@tvu.edu.vn',mat_khau_hash:await require('bcryptjs').hash('02011980',12),vai_tro:'GIANG_VIEN',dang_hoat_dong:true,must_change_password:false});
+  let lecturer=(await c.query("SELECT id,to_char(ngay_sinh,'YYYY-MM-DD') AS ngay_sinh FROM giang_vien WHERE nguoi_dung_id=$1 FOR UPDATE",[userId])).rows[0];
   if(!lecturer){
    // The reference catalog has no email/code column; do not infer verified identity by name.
-   const id=await addTarget('giang_vien',{nguoi_dung_id:userId,ma_giang_vien:'DEMO-DIEMHANH',ho_ten:'Điểm Hạnh',hoc_vi:'ThS.',bo_mon:'Công nghệ thông tin',so_dien_thoai:'0900000016',chuc_vu:'Giảng viên DEMO',linh_vuc:'Dữ liệu demo, không phải danh mục TVU xác minh'});
-   lecturer={id};
+   const id=await addTarget('giang_vien',{nguoi_dung_id:userId,ma_giang_vien:'DEMO-DIEMHANH',ho_ten:'Điểm Hạnh',ngay_sinh:'1980-01-02',gioi_tinh:'NU',hoc_vi:'ThS.',bo_mon:'Công nghệ thông tin',so_dien_thoai:'0900000016',chuc_vu:'Giảng viên DEMO',linh_vuc:'Dữ liệu demo, không phải danh mục TVU xác minh'});
+   lecturer={id,ngay_sinh:'1980-01-02'};
   }
+  if(!lecturer.ngay_sinh){await c.query('UPDATE giang_vien SET ngay_sinh=$1,gioi_tinh=COALESCE(gioi_tinh,$2) WHERE id=$3 AND ngay_sinh IS NULL',['1980-01-02','NU',lecturer.id]);lecturer.ngay_sinh='1980-01-02';}
+  if(account&&await require('bcryptjs').compare('12345678',account.mat_khau_hash)){const initial=`${lecturer.ngay_sinh.slice(8,10)}${lecturer.ngay_sinh.slice(5,7)}${lecturer.ngay_sinh.slice(0,4)}`;await c.query('UPDATE nguoi_dung SET mat_khau_hash=$1,must_change_password=false WHERE id=$2',[await require('bcryptjs').hash(initial,12),userId]);}
   if(account&&!account.dang_hoat_dong)throw s.fail('Tài khoản Điểm Hạnh đang ngừng hoạt động; không tự mở khóa.');
   const assignments=async()=> (await c.query('SELECT pc.dang_ky_thuc_tap_id,dk.dot_thuc_tap_id,sv.ma_sinh_vien FROM phan_cong_giang_vien pc JOIN dang_ky_thuc_tap dk ON dk.id=pc.dang_ky_thuc_tap_id JOIN sinh_vien sv ON sv.id=dk.sinh_vien_id WHERE pc.giang_vien_id=$1 ORDER BY sv.ma_sinh_vien',[lecturer.id])).rows;
   if(m.diemhanh){

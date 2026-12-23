@@ -1,6 +1,8 @@
 const pool=require('../config/database');
 const eligibility=require('../services/registrationEligibility');
 const {periodSource,tinhTrangThaiDotThucTap}=require('../utils/periodStatus');
+const files=require('../services/privateDocumentFiles');
+const {emailError,isValidPhone}=require('../utils/validators');
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const closed='Cổng đăng ký thực tập hiện không mở.';
 function id(value){const text=String(value??'');if(!/^[1-9]\d{0,18}$/.test(text)||BigInt(text)>9223372036854775807n)throw fail(400,'ID không hợp lệ.');return text;}
@@ -33,25 +35,25 @@ async function companies(req,res){try{
  await profile(pool,req.user.id);
  if(req.query.search!==undefined&&(typeof req.query.search!=='string'||req.query.search.length>200))throw fail(400,'Từ khóa không hợp lệ.');
  const search=`%${(req.query.search||'').trim().replace(/[\\%_]/g,'\\$&')}%`;
- const result=await pool.query(`SELECT id,ten_doanh_nghiep AS "tenDoanhNghiep",dia_chi AS "diaChi",linh_vuc_hoat_dong AS "linhVucHoatDong",nguoi_dai_dien AS "nguoiDaiDien" FROM doanh_nghiep WHERE ten_doanh_nghiep ILIKE $1 OR dia_chi ILIKE $1 OR linh_vuc_hoat_dong ILIKE $1 ORDER BY ten_doanh_nghiep,id`,[search]);
+ const result=await pool.query(`SELECT id,ten_doanh_nghiep AS "tenDoanhNghiep",dia_chi AS "diaChi",linh_vuc_hoat_dong AS "linhVucHoatDong",nguoi_dai_dien AS "nguoiDaiDien" FROM doanh_nghiep WHERE dang_hoat_dong=true AND (ten_doanh_nghiep ILIKE $1 OR dia_chi ILIKE $1 OR linh_vuc_hoat_dong ILIKE $1) ORDER BY ten_doanh_nghiep,id`,[search]);
  res.json({success:true,data:result.rows});
 }catch(error){report(res,error);}}
 async function supervisors(req,res){try{
  await profile(pool,req.user.id);const companyId=id(req.params.companyId);
- if(!(await pool.query('SELECT id FROM doanh_nghiep WHERE id=$1',[companyId])).rows.length)throw fail(404,'Không tìm thấy doanh nghiệp.');
- const result=await pool.query('SELECT id,ho_ten AS "hoTen",chuc_vu AS "chucVu",email,so_dien_thoai AS "soDienThoai" FROM can_bo_huong_dan WHERE doanh_nghiep_id=$1 ORDER BY ho_ten,id',[companyId]);
+ if(!(await pool.query('SELECT id FROM doanh_nghiep WHERE id=$1 AND dang_hoat_dong=true',[companyId])).rows.length)throw fail(404,'Không tìm thấy doanh nghiệp.');
+ const result=await pool.query('SELECT id,ho_ten AS "hoTen",chuc_vu AS "chucVu",email,so_dien_thoai AS "soDienThoai" FROM can_bo_huong_dan WHERE doanh_nghiep_id=$1 AND dang_hoat_dong=true ORDER BY ho_ten,id',[companyId]);
  res.json({success:true,data:result.rows});
 }catch(error){report(res,error);}}
 async function mine(req,res){try{
  const student=await profile(pool,req.user.id);
  const result=await pool.query(`SELECT dk.id,dk.dot_thuc_tap_id AS "dotThucTapId",dk.doanh_nghiep_id AS "doanhNghiepId",dk.can_bo_huong_dan_id AS "canBoHuongDanId",
- dt.hoc_ky AS "hocKy",dt.nam_hoc AS "namHoc",dn.ten_doanh_nghiep AS "tenDoanhNghiep",dn.dia_chi AS "diaChiDoanhNghiep",dn.linh_vuc_hoat_dong AS "linhVucHoatDong",
+ dt.hoc_ky AS "hocKy",dt.nam_hoc AS "namHoc",COALESCE(dn.ten_doanh_nghiep,dk.ten_doanh_nghiep_tu_tim) AS "tenDoanhNghiep",COALESCE(dn.dia_chi,dk.dia_chi_doanh_nghiep_tu_tim) AS "diaChiDoanhNghiep",dn.linh_vuc_hoat_dong AS "linhVucHoatDong",
  cb.ho_ten AS "canBoHuongDan",cb.chuc_vu AS "chucVuCanBo",dk.vi_tri_thuc_tap AS "viTriThucTap",
  to_char(dk.ngay_bat_dau,'YYYY-MM-DD') AS "ngayBatDau",to_char(dk.ngay_ket_thuc,'YYYY-MM-DD') AS "ngayKetThuc",
- dk.trang_thai AS "trangThai",dk.ly_do_tu_choi AS "lyDoTuChoi",dk.ngay_tao AS "ngayDangKy",
+ dk.trang_thai AS "trangThai",dk.ly_do_tu_choi AS "lyDoTuChoi",dk.ngay_tao AS "ngayDangKy",dk.hinh_thuc AS "hinhThuc",dk.trang_thai_kiem_duyet AS "trangThaiKiemDuyet",dk.ly_do_kiem_duyet AS "lyDoKiemDuyet",dk.ten_file_xac_nhan AS "tenFileXacNhan",
  (dk.trang_thai='CHO_DUYET' AND dt.trang_thai_tu_dong='DANG_MO_DANG_KY') AS "coTheChinhSua"
  FROM dang_ky_thuc_tap dk JOIN ${periodSource()} dt ON dt.id=dk.dot_thuc_tap_id
- JOIN doanh_nghiep dn ON dn.id=dk.doanh_nghiep_id JOIN can_bo_huong_dan cb ON cb.id=dk.can_bo_huong_dan_id
+ LEFT JOIN doanh_nghiep dn ON dn.id=dk.doanh_nghiep_id LEFT JOIN can_bo_huong_dan cb ON cb.id=dk.can_bo_huong_dan_id
  WHERE dk.sinh_vien_id=$2 ORDER BY dk.ngay_tao DESC,dk.id DESC`,[new Date(),student.id]);
  res.json({success:true,data:result.rows,student});
 }catch(error){report(res,error);}}
@@ -68,8 +70,8 @@ async function period(client,periodId){
 }
 function requireOpen(dot){if(tinhTrangThaiDotThucTap(dot,new Date())!=='DANG_MO_DANG_KY')throw fail(409,closed);}
 async function companySupervisor(client,data){
- if(!(await client.query('SELECT id FROM doanh_nghiep WHERE id=$1 FOR SHARE',[data.doanhNghiepId])).rows.length)throw fail(404,'Không tìm thấy doanh nghiệp.');
- if(!(await client.query('SELECT id FROM can_bo_huong_dan WHERE id=$1 AND doanh_nghiep_id=$2 FOR SHARE',[data.canBoHuongDanId,data.doanhNghiepId])).rows.length)throw fail(400,'Cán bộ hướng dẫn không thuộc doanh nghiệp đã chọn.');
+ if(!(await client.query('SELECT id FROM doanh_nghiep WHERE id=$1 AND dang_hoat_dong=true FOR SHARE',[data.doanhNghiepId])).rows.length)throw fail(404,'Không tìm thấy doanh nghiệp.');
+ if(!(await client.query('SELECT id FROM can_bo_huong_dan WHERE id=$1 AND doanh_nghiep_id=$2 AND dang_hoat_dong=true FOR SHARE',[data.canBoHuongDanId,data.doanhNghiepId])).rows.length)throw fail(400,'Cán bộ hướng dẫn không thuộc doanh nghiệp đã chọn.');
 }
 async function mutate(req,res){
  let client;
@@ -95,4 +97,6 @@ async function mutate(req,res){
   await client.query('COMMIT');res.status(create?201:200).json({success:true,data:result.rows[0],message:create?'Đăng ký thực tập đã được gửi và đang chờ duyệt.':remove?'Đã hủy đăng ký thực tập.':'Đã cập nhật đăng ký thực tập.'});
  }catch(error){if(client)try{await client.query('ROLLBACK');}catch{/* keep original error */}report(res,error);}finally{client?.release();}
 }
-module.exports={openPeriods,companies,supervisors,mine,mutate};
+async function selfFound(req,res){let stored;let client;try{const body=req.body||{};const periodId=id(body.dotThucTapId);const text=(key,label,max,required=true)=>{const value=body[key];if(typeof value!=='string'||required&&!value.trim()||value.length>max)throw fail(400,label+' không hợp lệ.');return value.trim()||null;};if(!req.file)throw fail(400,'Bắt buộc đính kèm giấy xác nhận tiếp nhận.');const ext=files.validate(req.file);if(!['.pdf','.jpg','.jpeg','.png'].includes(ext))throw fail(400,'Giấy xác nhận chỉ nhận PDF, JPG, JPEG hoặc PNG.');const name=text('tenDoanhNghiep','Tên doanh nghiệp',200);const address=text('diaChi','Địa chỉ doanh nghiệp',2000);const companyEmail=text('emailDoanhNghiep','Email doanh nghiệp',254,false);const companyPhone=text('soDienThoaiDoanhNghiep','Số điện thoại doanh nghiệp',20,false);if(companyEmail&&emailError(companyEmail))throw fail(400,emailError(companyEmail));if(companyPhone&&!/^[+\d() .-]{3,20}$/.test(companyPhone))throw fail(400,'Số điện thoại doanh nghiệp không hợp lệ.');if(!companyEmail&&!companyPhone)throw fail(400,'Cần email hoặc số điện thoại doanh nghiệp.');const mentorName=text('hoTenNguoiHuongDan','Họ tên người hướng dẫn',150);const mentorTitle=text('chucVuNguoiHuongDan','Chức vụ người hướng dẫn',100);const mentorEmail=text('emailNguoiHuongDan','Email người hướng dẫn',254,false);const mentorPhone=text('soDienThoaiNguoiHuongDan','Số điện thoại người hướng dẫn',20,false);if(mentorEmail&&emailError(mentorEmail))throw fail(400,emailError(mentorEmail));if(mentorPhone&&!isValidPhone(mentorPhone))throw fail(400,'Số điện thoại người hướng dẫn phải gồm đúng 10 chữ số.');if(!mentorEmail&&!mentorPhone)throw fail(400,'Cần email hoặc số điện thoại người hướng dẫn.');const position=text('viTriThucTap','Vị trí thực tập',200);const work=text('noiDungCongViec','Nội dung công việc dự kiến',10000);const student=await profile(pool,req.user.id);client=await pool.connect();await client.query('BEGIN');const dot=await period(client,periodId);requireOpen(dot);if((await client.query('SELECT id FROM dang_ky_thuc_tap WHERE sinh_vien_id=$1 AND dot_thuc_tap_id=$2 FOR UPDATE',[student.id,periodId])).rows.length)throw fail(409,'Bạn đã đăng ký thực tập trong đợt này.');await eligibility.check(client,student.id,periodId,dot);const overlap=await client.query(`SELECT id FROM dang_ky_thuc_tap WHERE sinh_vien_id=$1 AND trang_thai IN ('CHO_DUYET','DA_DUYET','DANG_THUC_TAP') AND ngay_bat_dau<=$3 AND ngay_ket_thuc>=$2 LIMIT 1`,[student.id,dot.ngayKetThucThucTap,dot.ngayBatDauThucTap]);if(overlap.rows.length)throw fail(409,eligibility.overlapMessage);const saved=await files.save(req.file,'acceptance');stored=saved.path;const row=(await client.query(`INSERT INTO dang_ky_thuc_tap(sinh_vien_id,dot_thuc_tap_id,vi_tri_thuc_tap,ngay_bat_dau,ngay_ket_thuc,trang_thai,hinh_thuc,trang_thai_kiem_duyet,ten_doanh_nghiep_tu_tim,dia_chi_doanh_nghiep_tu_tim,lien_he_doanh_nghiep_tu_tim,ten_nguoi_huong_dan_tu_tim,chuc_vu_nguoi_huong_dan_tu_tim,email_nguoi_huong_dan_tu_tim,sdt_nguoi_huong_dan_tu_tim,noi_dung_cong_viec_du_kien,ten_file_xac_nhan,duong_dan_file_xac_nhan) VALUES($1,$2,$3,$4,$5,'CHO_DUYET','TU_TIM_DOANH_NGHIEP','CHO_KIEM_DUYET',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,[student.id,periodId,position,dot.ngayBatDauThucTap,dot.ngayKetThucThucTap,name,address,[companyEmail,companyPhone].filter(Boolean).join(' · '),mentorName,mentorTitle,mentorEmail,mentorPhone,work,saved.name,saved.path])).rows[0];await client.query('COMMIT');stored=null;res.status(201).json({success:true,data:row,message:'Hồ sơ tự tìm doanh nghiệp đã gửi, chờ Admin kiểm tra.'});}catch(e){if(client)await client.query('ROLLBACK').catch(()=>{});if(stored)await files.cleanup(stored);report(res,e);}finally{client?.release();}}
+
+module.exports={openPeriods,companies,supervisors,mine,mutate,selfFound};

@@ -1,12 +1,12 @@
-const { test, before, after } = require('node:test');
+﻿const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 process.env.JWT_SECRET = require('node:crypto').randomBytes(48).toString('hex');
 let mode, calls, released, server, base;
-const profile = { id:'12', maSinhVien:'110123033', hoTen:'Test Student', email:'110123033@st.tvu.edu.vn', dangHoatDong:true };
-const body = { ...profile, password:'Test-password-123!', ngaySinh:'2002-01-01', gioiTinh:'NAM',nganh:'Công nghệ thông tin',lop:'DA23TTA',khoaHoc:'2023' };
+const profile = { id:'12', maSinhVien:'110123033', hoTen:'Test Student', email:'110123033@st.tvu.edu.vn', dangHoatDong:true, ngaySinh:'2002-01-01', gioiTinh:'NAM' };
+const body = { ...profile, soDienThoai:'0123456789',nganh:'CÃ´ng nghá»‡ thÃ´ng tin',lop:'DA23TTA',khoaHoc:'2023' };
 const db = {
   async query(sql, params = []) {
  if(sql.startsWith('/* session */')) { const a=arguments[1]; return {rows:[{id:a[0],email:'session@example.test',vai_tro:a[1]}]}; }
@@ -20,8 +20,8 @@ const db = {
     if (sql.startsWith('SELECT id FROM sinh_vien')) return {rows:mode === 'duplicate-code' ? [{id:99}] : []};
     if (sql.startsWith('INSERT INTO nguoi_dung')) {
       assert.equal(params[0],body.email);
-      assert.ok(await bcrypt.compare(body.password,params[1]));
-      assert.equal(params[2],'SINH_VIEN');assert.equal(params[3],true);
+      assert.ok(await bcrypt.compare('01012002',params[1]));
+      assert.equal(params[2],'SINH_VIEN');assert.equal(params[3],true);assert.match(sql,/must_change_password/);assert.match(sql,/false/);
       return {rows:[{id:'24'}]};
     }
     if (sql.startsWith('INSERT INTO sinh_vien')) {
@@ -30,7 +30,7 @@ const db = {
     }
     if (sql.startsWith('SELECT sv.id')) return {rows:mode === 'missing' ? [] : [profile]};
     if (sql.startsWith('SELECT id FROM dang_ky_thuc_tap')) return {rows:mode === 'related' ? [{id:1}] : []};
-    if (sql.startsWith('UPDATE nguoi_dung')) { assert.ok(!sql.includes('mat_khau_hash'));assert.ok(!sql.includes('vai_tro'));return {rows:[]}; }
+    if (sql.startsWith('UPDATE nguoi_dung')) { if(sql.includes('mat_khau_hash')) { assert.ok(await bcrypt.compare('Reset-password-123!',params[0])); assert.equal(params[1],'24'); assert.equal(params[2],'SINH_VIEN'); } else { assert.ok(!sql.includes('mat_khau_hash'));assert.ok(!sql.includes('vai_tro')); } return {rows:[]}; }
     if (sql.startsWith('UPDATE sinh_vien') || sql.startsWith('DELETE')) return {rows:[],rowCount:1};
     throw new Error('Unexpected test query');
   },
@@ -66,17 +66,18 @@ test('student admin contracts, authorization and transactional safety',async t=>
     }
   });
   await t.test('invalid input rejected before SQL',async()=>{
-    for(const hoTen of ['dhshs','123','abc123','Nguyễn 123','.....']) { reset();assert.equal((await request('POST','',{...body,hoTen})).status,400);assert.equal(calls.length,0); }
-    for(const data of [{...body,email:'bad'}, {...body,maSinhVien:''}, {...body,password:'short'}, {...body,password:'\u00e1'.repeat(37)}, {...body,ngaySinh:'2002-02-30'}, {...body,gioiTinh:'INVALID'}]){
+    for(const hoTen of ['dhshs','123','abc123','Nguyá»…n 123','.....']) { reset();assert.equal((await request('POST','',{...body,hoTen})).status,400);assert.equal(calls.length,0); }
+    for(const data of [{...body,email:'bad'}, {...body,maSinhVien:''}, {...body,password:'short'}, {...body,confirmPassword:'x'}, {...body,ngaySinh:'2002-02-30'}, {...body,gioiTinh:'INVALID'}, {...body,ngaySinh:''}]){
       reset();assert.equal((await request('POST','',data)).status,400);assert.equal(calls.length,0);
     }
     reset();assert.equal((await request('GET','/not-an-id')).status,400);
     assert.equal((await request('GET','?page=0')).status,400);
   });
   await t.test('missing detail returns 404',async()=>{reset('missing');assert.equal((await request('GET','/12')).status,404);});
-  await t.test('create hashes password and commits both records',async()=>{reset();assert.equal((await request('POST','',body)).status,201);assert.equal(calls[0].sql,'BEGIN');assert.equal(calls.at(-1).sql,'COMMIT');assert.equal(released,true);});
+  await t.test('create derives and hashes ddMMyyyy without requiring a first-login change',async()=>{reset();assert.equal((await request('POST','',body)).status,201);assert.equal(calls[0].sql,'BEGIN');assert.equal(calls.at(-1).sql,'COMMIT');assert.equal(released,true);});
   for(const duplicate of ['duplicate-email','duplicate-code']) await t.test(duplicate,async()=>{reset(duplicate);assert.equal((await request('POST','',body)).status,409);assert.equal(calls.at(-1).sql,'ROLLBACK');assert.ok(!calls.some(x=>x.sql.startsWith('INSERT')));});
   await t.test('profile failure rolls back account insert',async()=>{reset('insert-error');assert.equal((await request('POST','',body)).status,500);assert.equal(calls.at(-1).sql,'ROLLBACK');assert.equal(released,true);});
+  await t.test('admin password reset endpoint is removed',async()=>{reset();const r=await fetch(base+'/12/password',{method:'PATCH',headers:{Authorization:`Bearer ${jwt.sign({id:1,email:'admin@example.test',vaiTro:'ADMIN'},process.env.JWT_SECRET,{expiresIn:'1m'})}`,'Content-Type':'application/json'},body:JSON.stringify({password:'12345678'})});assert.equal(r.status,404);assert.equal(calls.length,0);});
   await t.test('edit updates both tables without changing password or role',async()=>{reset();const data={...body,dangHoatDong:false};delete data.password;assert.equal((await request('PUT','/12',data)).status,200);assert.equal(calls.filter(x=>x.sql.startsWith('UPDATE')).length,2);assert.equal(calls.at(-1).sql,'COMMIT');});
   await t.test('registered student cannot be deleted',async()=>{reset('related');assert.equal((await request('DELETE','/12')).status,409);assert.ok(!calls.some(x=>x.sql.startsWith('DELETE')));assert.equal(calls.at(-1).sql,'ROLLBACK');});
   await t.test('delete removes profile before account',async()=>{reset();assert.equal((await request('DELETE','/12')).status,200);const deletes=calls.filter(x=>x.sql.startsWith('DELETE'));assert.match(deletes[0].sql,/DELETE FROM sinh_vien/);assert.match(deletes[1].sql,/DELETE FROM nguoi_dung/);assert.equal(calls.at(-1).sql,'COMMIT');});

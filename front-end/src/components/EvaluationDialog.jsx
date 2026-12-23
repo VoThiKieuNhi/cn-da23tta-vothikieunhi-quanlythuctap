@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { formatTime } from '../utils/studentWorkspace'
 import { scoreFields, formatScore, parseScore, totalScore } from '../utils/evaluationScores'
 import { ReportBadge } from './ReportDetails'
-export default function EvaluationDialog({ mode, data, onClose, onSave, scoreStep = '0.25' }) {
+import Icon from '../components/ui/Icon'
+export default function EvaluationDialog({ mode, data, onClose, onSave, onDownloadReport, scoreStep = '0.25' }) {
   const dialog = useRef(null), saving = useRef(false)
   const [form, setForm] = useState({ diemChuyenMon: data.evaluation?.diemChuyenMon ?? '', diemThaiDo: data.evaluation?.diemThaiDo ?? '', diemBaoCao: data.evaluation?.diemBaoCao ?? '', nhanXet: data.evaluation?.nhanXet || '' })
   const [errors, setErrors] = useState({}), [error, setError] = useState(''), [busy, setBusy] = useState(false)
@@ -19,9 +20,11 @@ export default function EvaluationDialog({ mode, data, onClose, onSave, scoreSte
     saving.current = true; setBusy(true); setError('')
     try { await onSave(payload); onClose() } catch (err) { setError(err.response?.data?.message || 'Không thể lưu kết quả đánh giá.') } finally { saving.current = false; setBusy(false) }
   }
-  return <dialog ref={dialog} className="student-modal" aria-labelledby="evaluation-title" onCancel={e => { e.preventDefault(); close() }}><header><h2 id="evaluation-title">{view ? 'Kết quả đánh giá' : mode === 'edit' ? 'Chỉnh sửa đánh giá' : 'Đánh giá thực tập'}</h2><button className="btn" disabled={busy} onClick={close} aria-label="Đóng"><i className="bi bi-x-lg" /></button></header>
+  return <dialog ref={dialog} className="student-modal" aria-labelledby="evaluation-title" onCancel={e => { e.preventDefault(); close() }}><header><h2 id="evaluation-title">{view ? 'Kết quả đánh giá' : mode === 'edit' ? 'Chỉnh sửa đánh giá' : 'Đánh giá thực tập'}</h2><button className="btn" disabled={busy} onClick={close} aria-label="Đóng"><Icon name="x-lg" /></button></header>
     <form noValidate onSubmit={submit}><div className="student-modal-body">{error && <div className="alert alert-danger" role="alert">{error}</div>}
       <dl className="student-details mb-4">{[['MSSV', s.maSinhVien], ['Họ tên', s.hoTen], ['Lớp', s.lop], ['Ngành', s.nganh], ['Doanh nghiệp', r.tenDoanhNghiep], ['Vị trí thực tập', r.viTriThucTap], ['Báo cáo thực tập', data.report?.tenBaoCao]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Chưa có dữ liệu'}</dd></div>)}<div><dt>Trạng thái báo cáo</dt><dd><ReportBadge status={data.report?.trangThai} /></dd></div></dl>
+      {data.report?.trangThai === 'DA_DUYET' && data.report?.id && <button type="button" className="btn btn-outline-primary btn-sm mb-3" onClick={() => onDownloadReport?.(data.report)}><Icon name="download" /> Xem / tải báo cáo đã duyệt</button>}
+      {data.mentorEvaluation && <section className="alert alert-light border" aria-label="Đánh giá doanh nghiệp"><strong>Đánh giá của cán bộ hướng dẫn doanh nghiệp</strong><p className="mb-2 mt-1">{data.mentorEvaluation.nhanXet || 'Không có nhận xét chung.'}</p><div className="d-flex flex-wrap gap-3">{Object.entries(data.mentorEvaluation.scores || {}).map(([key, value]) => <span key={key}>{key}: <b>{value ?? '—'}</b></span>)}</div></section>}
       <p className="text-secondary">Đã cập nhật {data.progressSummary.tongSoTuanDaCapNhat} tuần · Đã nhận xét {data.progressSummary.soTuanDaNhanXet} tuần</p>
       {!view && !data.canEvaluate && <div className="alert alert-warning">Chưa đủ điều kiện đánh giá. Đăng ký và báo cáo phải được duyệt.</div>}
       {view ? <><dl className="student-details">{[...scoreFields, ['diemTong', 'Điểm tổng']].map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{formatScore(data.evaluation?.[key])}</dd></div>)}</dl><div className="report-comment"><strong>Nhận xét chung</strong><p>{data.evaluation?.nhanXet || 'Chưa có kết quả đánh giá.'}</p></div><p className="text-secondary mt-3">{formatTime(data.evaluation?.ngayDanhGia)}</p></> : <>

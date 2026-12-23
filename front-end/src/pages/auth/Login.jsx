@@ -1,74 +1,47 @@
-import { emailError } from '../../utils/validators'
-import { useRef, useState } from 'react'
+﻿import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { isValidEmail } from '../../utils/validators'
 import { dashboardPaths, login } from '../../services/authService'
-import '../../assets/css/login.css'
-import logoTvu from "../../assets/images/logo-tvu.png";
-
-import campusImage from '../../assets/images/tvu-campus.jpg'
-import LoginV2 from './LoginV2'
-
-const accountTypes = [
-  { role: 'SINH_VIEN', label: 'Sinh viên', style: 'student', icon: 'people-fill', placeholder: 'MSSV@st.tvu.edu.vn' },
-  { role: 'GIANG_VIEN', label: 'Giảng viên', style: 'lecturer', icon: 'mortarboard-fill', placeholder: 'ten@tvu.edu.vn' },
-]
+import TvuLogo from '../../components/TvuLogo'
+import { Button, Icon, Input } from '../../components/ui'
+import campus from '../../assets/images/tvu-campus-aerial.jpg'
+import '../../styles/auth.css'
+import '../../styles/auth-plus.css'
+import ForgotPasswordRequest from '../../components/ForgotPasswordRequest'
 
 export default function Login({ admin = false }) {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [visible, setVisible] = useState(false)
   const [remember, setRemember] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState('')
-  const [chosenRole, setSelectedRole] = useState('')
-  const selectedRole = admin ? 'ADMIN' : chosenRole
-  const selectedAccount = admin ? { label: 'Quản trị viên', placeholder: 'admin@tvu.edu.vn' } : accountTypes.find((item) => item.role === selectedRole)
   const submitting = useRef(false)
-
-  function selectRole(role) {
-    if (submitting.current) return
-    setSelectedRole(role)
-    setErrors((current) => ({ ...current, role: '', email: '' }))
-    setMessage('')
-  }
+  const [capsOn, setCapsOn] = useState(false)
+  const [forgotOpen, setForgotOpen] = useState(false)
 
   async function submit(event) {
     event.preventDefault()
     if (submitting.current) return
     const next = {}
-    if (!selectedRole) next.role = 'Vui lòng chọn loại tài khoản.'
     if (!email.trim()) next.email = 'Vui lòng nhập email.'
-    else if (emailError(email)) next.email = emailError(email)
-    else if (selectedRole) {
-      const domain = email.trim().toLowerCase().split('@')[1]
-      if (selectedRole === 'SINH_VIEN' && domain !== 'st.tvu.edu.vn') {
-        next.email = 'Vui lòng sử dụng email sinh viên @st.tvu.edu.vn.'
-      } else if (selectedRole !== 'SINH_VIEN' && domain !== 'tvu.edu.vn') {
-        next.email = domain === 'st.tvu.edu.vn'
-          ? `Email sinh viên không thể đăng nhập với loại tài khoản ${selectedAccount.label}.`
-          : 'Vui lòng sử dụng email @tvu.edu.vn.'
-      }
-    }
+    else if (!isValidEmail(email)) next.email = 'Vui lòng nhập địa chỉ email hợp lệ.'
     if (!password) next.password = 'Vui lòng nhập mật khẩu.'
     setErrors(next)
     setMessage('')
     if (Object.keys(next).length) return
+
     submitting.current = true
     setLoading(true)
     try {
-      const user = await login(email, password, remember, selectedRole)
+      const user = await login(email, password, remember, admin)
       navigate(dashboardPaths[user.vaiTro], { replace: true })
     } catch (error) {
-      if (error.code === 'LOGIN_ROLE_MISMATCH') {
-        setMessage(`Tài khoản không thuộc loại ${selectedAccount.label}.`)
-        return
-      }
       const status = error.response?.status
       setMessage(status === 401 ? 'Email hoặc mật khẩu không chính xác.'
-        : status === 403 ? 'Tài khoản hiện đang bị khóa.'
-          : status === 400 ? 'Email hoặc mật khẩu không hợp lệ. Vui lòng kiểm tra lại.'
+        : status === 403 ? 'Tài khoản hiện không được phép đăng nhập.'
+          : status === 400 ? 'Vui lòng kiểm tra lại địa chỉ email và mật khẩu.'
             : 'Không thể kết nối đến hệ thống. Vui lòng thử lại.')
     } finally {
       submitting.current = false
@@ -76,66 +49,61 @@ export default function Login({ admin = false }) {
     }
   }
 
-  if (!admin) return <LoginV2 {...{ email, setEmail, password, setPassword, visible, setVisible, remember, setRemember, loading, errors, message, selectedRole, selectedAccount, accountTypes, selectRole, submit }} />
+  return <main className="auth">
+    <aside className="auth-brand">
+      <img className="auth-brand-bg" src={campus} alt="" aria-hidden="true" />
+      <div className="auth-brand-shade" aria-hidden="true" />
+      <div className="auth-brand-inner">
+        <Link to="/" className="auth-brand-head" aria-label="Về trang chủ">
+          <TvuLogo size={60} />
+          <span><strong>Đại học Trà Vinh</strong><small>Hệ thống quản lý thực tập</small></span>
+        </Link>
+        <div className="auth-brand-copy">
+          <p className="auth-slogan">Tri thức – Sáng tạo – Phát triển</p>
+          <h2>Kiến tạo tương lai từ những trải nghiệm thực tiễn</h2>
+          <p>Theo dõi toàn bộ hành trình thực tập — đăng ký, hướng dẫn, báo cáo và đánh giá — trên một nền tảng thống nhất.</p>
+        </div>
+        <div className="auth-brand-foot">
+          <ul className="auth-features">
+            {[['clipboard-check', 'Đăng ký trực tuyến', 'Chọn đợt, doanh nghiệp và cán bộ hướng dẫn'], ['graph-up', 'Theo dõi tiến độ', 'Nhật ký hằng tuần có nhận xét'], ['award', 'Báo cáo & đánh giá', 'Nộp báo cáo, nhận kết quả minh bạch']].map(([icon, title, text]) => <li key={title}><span><Icon name={icon} size={20} /></span><div><strong>{title}</strong><small>{text}</small></div></li>)}
+          </ul>
+          <ol className="auth-flow" aria-label="Quy trình thực tập">{['Đăng ký', 'Duyệt & phân công', 'Thực tập', 'Báo cáo', 'Đánh giá'].map(step => <li key={step}><i /><span>{step}</span></li>)}</ol>
+        </div>
+      </div>
+    </aside>
 
-  return (
-    <main className={`login-page${admin ? ' admin-login-page' : ''}`}>
-      <div className="login-shell">
-        <header className="university-brand">
-          <img
-            src={logoTvu}
-            alt="Đại học Trà Vinh"
-            className="tvu-logo"
-          />
-          <div><strong>Đại học Trà Vinh</strong><span>HỆ THỐNG QUẢN LÝ THỰC TẬP</span><small>Tri thức - Sáng tạo - Phát triển</small></div>
-        </header>
-        {!admin && <section className="login-intro" aria-label="Khuôn viên Đại học Trà Vinh">
-          <img className="login-campus" src={campusImage} alt="Khuôn viên Đại học Trà Vinh" />
-          <svg className="login-divider-shape" viewBox="0 0 160 800" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 H145 C115 155 48 295 62 460 C72 600 38 720 0 800 Z" fill="var(--navy)" /></svg>
-          <svg className="login-campus-wave" viewBox="0 0 700 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20 C180 105 425 -15 700 15 L700 90 L0 90Z" fill="var(--navy)" /><path d="M0 20 C180 105 425 -15 700 15" fill="none" stroke="var(--gold)" strokeWidth="5" /></svg>
-          <p className="login-campus-slogan">Kiến tạo tương lai từ những trải nghiệm thực tiễn</p>
-        </section>}
-        <section className="login-panel" aria-labelledby="login-title">
-          <div className="login-card">
-            <h2 id="login-title">{admin ? 'Đăng nhập quản trị' : 'Đăng nhập'}</h2>
-            <p className="login-subtitle">{admin ? 'Dành riêng cho tài khoản quản trị hệ thống' : 'Đăng nhập để tiếp tục sử dụng hệ thống'}</p>
-            <form onSubmit={submit} noValidate aria-busy={loading}>
-              {message && <div className="alert alert-danger login-alert" role="alert"><i className="bi bi-exclamation-circle me-2" aria-hidden="true" />{message}</div>}
-              <div className="mb-4">
-                <label className="form-label" htmlFor="email">Email</label>
-                <div className={`login-input ${errors.email ? 'has-error' : ''}`}><i className="bi bi-envelope" aria-hidden="true" /><input id="email" type="email" autoComplete="username" placeholder={selectedAccount?.placeholder || 'Email hoặc tên đăng nhập'} value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'email-error' : undefined} /></div>
-                {errors.email && <div id="email-error" className="field-error" role="alert">{errors.email}</div>}
-              </div>
-              <div className="mb-3">
-                <label className="form-label" htmlFor="password">Mật khẩu</label>
-                <div className={`login-input ${errors.password ? 'has-error' : ''}`}><i className="bi bi-lock" aria-hidden="true" /><input id="password" type={visible ? 'text' : 'password'} autoComplete="current-password" placeholder="Mật khẩu" value={password} onChange={(e) => setPassword(e.target.value)} disabled={loading} aria-invalid={!!errors.password} aria-describedby={errors.password ? 'password-error' : undefined} /><button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={visible}><i className={`bi bi-eye${visible ? '-slash' : ''}`} aria-hidden="true" /></button></div>
-                {errors.password && <div id="password-error" className="field-error" role="alert">{errors.password}</div>}
-              </div>
-              <div className="login-options"><div className="form-check login-remember"><input className="form-check-input" type="checkbox" id="remember" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={loading} /><label className="form-check-label" htmlFor="remember">Ghi nhớ đăng nhập</label></div></div>
-              <button type="submit" className="btn btn-primary login-submit" disabled={loading}>{loading ? <><span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />Đang đăng nhập...</> : <>Đăng nhập</>}</button>
-              {errors.role && <div id="role-error" className="field-error" role="alert">{errors.role}</div>}
-            </form>
-            {!admin && <><div className="login-divider"><span>Hoặc đăng nhập với</span></div>
-            <div className="login-roles" role="group" aria-label="Chọn loại tài khoản" aria-describedby={errors.role ? 'role-error' : undefined}>
-              {accountTypes.map((item) => (
-                <div key={item.role} className={`login-role role-${item.style}${selectedRole === item.role ? ' is-selected' : ''}`}
-                  role="button" tabIndex={0} aria-pressed={selectedRole === item.role} aria-disabled={loading}
-                  onClick={() => selectRole(item.role)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      selectRole(item.role)
-                    }
-                  }}>
-                  <i className={`bi bi-${item.icon}`} aria-hidden="true" /><span>{item.label}</span>
-                </div>
-              ))}
-            </div></>}
-            {admin && <div className="login-other-entry"><Link to="/login">Quay lại trang đăng nhập</Link></div>}
+    <section className="auth-form-side" aria-labelledby="auth-title">
+      <span className="auth-orb auth-orb-a" aria-hidden="true" /><span className="auth-orb auth-orb-b" aria-hidden="true" /><span className="auth-dots" aria-hidden="true" />
+      <div className="auth-card">
+        <TvuLogo size={64} className="auth-mobile-logo" />
+        {!admin && <Link to="/" className="auth-back"><Icon name="arrow-left" size={16} />Trang chủ</Link>}
+        <div className="auth-card-emblem" aria-hidden="true"><Icon name="shield-check" size={25} strokeWidth={1.7} /></div>
+        <h1 id="auth-title">{admin ? 'Đăng nhập quản trị' : 'Đăng nhập'}</h1>
+        <p className="auth-sub">{admin ? 'Dành riêng cho tài khoản quản trị hệ thống.' : 'Chào mừng bạn quay lại! Vui lòng đăng nhập để tiếp tục.'}</p>
+        <span className="auth-card-accent" aria-hidden="true" />
+
+        <form onSubmit={submit} noValidate aria-busy={loading}>
+          {message && <div className="auth-alert" role="alert"><Icon name="exclamation-circle" size={18} /><span>{message}</span></div>}
+
+          <div className="auth-fields">
+            <Input label="Email" icon="envelope" type="email" autoComplete="username" placeholder={admin ? 'Email quản trị' : 'Nhập địa chỉ email'}
+              value={email} onChange={e => { setEmail(e.target.value); if (errors.email) setErrors(c => ({ ...c, email: '' })) }} disabled={loading} error={errors.email} />
+            <Input label="Mật khẩu" icon="lock" type="password" autoComplete="current-password" placeholder="Nhập mật khẩu" hint={capsOn ? 'Caps Lock đang bật' : undefined} onKeyUp={e => setCapsOn(e.getModifierState?.('CapsLock') === true)} onBlur={() => setCapsOn(false)}
+              value={password} onChange={e => { setPassword(e.target.value); if (errors.password) setErrors(c => ({ ...c, password: '' })) }} disabled={loading} error={errors.password} />
           </div>
 
-        </section>
+          {!admin && <div className="login-options">
+            <label className="auth-remember"><input className="form-check-input" type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} disabled={loading} /><span>Ghi nhớ đăng nhập</span></label>
+            <button type="button" className="forgot-password-link" onClick={() => setForgotOpen(true)}>Quên mật khẩu?</button>
+          </div>}
+          <Button type="submit" size="lg" block loading={loading} iconRight="arrow-right">{loading ? 'Đang đăng nhập…' : 'Đăng nhập'}</Button>
+        </form>
+
+        <ul className="auth-chips" aria-label="Chức năng chính">{[['clipboard-check', 'Đăng ký'], ['graph-up', 'Tiến độ'], ['file-earmark-text', 'Báo cáo'], ['award', 'Đánh giá']].map(([icon, label]) => <li key={label}><Icon name={icon} size={15} />{label}</li>)}</ul>
+
+        {admin && <p className="auth-switch"><Link to="/login">Quay lại trang đăng nhập</Link></p>}
       </div>
-    </main>
-  )
+      {forgotOpen && <ForgotPasswordRequest initialEmail={email} onClose={() => setForgotOpen(false)} />}
+    </section>
+  </main>
 }

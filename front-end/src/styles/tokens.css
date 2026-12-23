@@ -1,0 +1,50 @@
+/* ===== Design tokens — Hệ thống quản lý thực tập, Đại học Trà Vinh ===== */
+:root {
+  /* Thương hiệu */
+  --c-navy: #0B2545;
+  --c-primary: #123B70;
+  --c-primary-600: #1A4C8C;
+  --c-primary-50: #EAF0F9;
+  --c-secondary: #2563EB;
+  --c-secondary-50: #EAF1FE;
+  --c-gold: #E0B040;
+  --c-gold-soft: #FBF3DC;
+
+  /* Nền & bề mặt */
+  --c-bg: #F4F7FC;
+  --c-surface: #FFFFFF;
+  --c-surface-2: #F8FAFD;
+  --c-border: #E2E8F0;
+  --c-border-strong: #CBD5E1;
+
+  /* Chữ */
+  --c-text: #172B4D;
+  --c-muted: #64748B;
+  --c-faint: #94A3B8;
+
+  /* Trạng thái */
+  --c-success: #16A34A;  --c-success-bg: #E8F7EE;  --c-success-fg: #11793A;
+  --c-warning: #D97706;  --c-warning-bg: #FEF3E2;  --c-warning-fg: #A45A05;
+  --c-danger:  #DC2626;  --c-danger-bg:  #FDECEC;  --c-danger-fg:  #B01E1E;
+  --c-info:    #2563EB;  --c-info-bg:    #EAF1FE;  --c-info-fg:    #1D4FBF;
+  --c-purple-bg: #F0ECFD; --c-purple-fg: #5B3FC4;
+  --c-neutral-bg: #EEF2F7; --c-neutral-fg: #475569;
+
+  /* Chữ */
+  --font: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+  --fs-xs: .75rem; --fs-sm: .8125rem; --fs-base: .9rem; --fs-md: 1rem; --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem; --fs-2xl: 1.75rem; --fs-3xl: 2.25rem; --fs-4xl: clamp(2rem, 4.2vw, 3.25rem);
+
+  /* Hình khối */
+  --r-xs: 6px; --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 22px; --r-pill: 999px;
+  --shadow-xs: 0 1px 2px rgba(11, 37, 69, .06);
+  --shadow-sm: 0 1px 3px rgba(11, 37, 69, .07), 0 1px 2px rgba(11, 37, 69, .04);
+  --shadow-md: 0 6px 18px rgba(11, 37, 69, .08), 0 2px 4px rgba(11, 37, 69, .04);
+  --shadow-lg: 0 18px 44px rgba(11, 37, 69, .16);
+  --ring: 0 0 0 3px rgba(37, 99, 235, .28);
+
+  /* Bố cục */
+  --sidebar-w: 268px; --sidebar-w-collapsed: 76px; --header-h: 68px;
+  --ease: cubic-bezier(.22, .8, .3, 1);
+  --t-fast: 140ms; --t-base: 220ms; --t-slow: 360ms;
+}

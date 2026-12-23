@@ -11,6 +11,7 @@ const db = { async connect(){return {...db,release(){}};},async query(sql,p=[]){
   if(sql==='BEGIN'){snapshot=structuredClone({evaluation,status:reg.trangThai});return {rows:[]};}
   if(sql==='ROLLBACK'){evaluation=snapshot.evaluation;reg.trangThai=snapshot.status;return {rows:[]};}
   if(sql==='COMMIT'||sql.startsWith('SET LOCAL'))return {rows:[]};
+  if(sql.startsWith('UPDATE danh_gia_thuc_tap SET cong_bo=')){return {rows:[{id:'1',registrationId:'9',congBo:p[0],ngayCongBo:p[0]?'2026-10-03T00:00:00Z':null}]};}
   if(sql.includes('FROM sinh_vien WHERE nguoi_dung_id=$1'))return {rows:[{id:p[0]==='22'?'7':'8',maSinhVien:'TEST',hoTen:'Test',lop:'Test',nganh:'Test'}]};
   if(sql.includes('WHERE dk.sinh_vien_id=$1')){assert.equal(p.length,1);return {rows:p[0]==='7'?[{...reg}]:[]};}
   if(sql.includes('gv.nguoi_dung_id=$1') || sql.includes('WHERE dk.id=$1 FOR UPDATE')){
@@ -47,12 +48,15 @@ test('evaluation role, ownership, grading and completion',async t=>{
  await t.test('completion failure rolls back evaluation creation',async()=>{failComplete=true;const r=await request('/lecturer/evaluations/9','POST',input);failComplete=false;assert.equal(r.status,500);assert.equal(evaluation,null);assert.equal(reg.trangThai,'DA_DUYET');assert.ok(!JSON.stringify(r.body).includes('private'));});
  await t.test('cases 5/10: server calculates 8.50 and completes in same transaction',async()=>{const r=await request('/lecturer/evaluations/9','POST',input);assert.equal(r.status,201);assert.equal(r.body.data.diemTong,8.5);assert.equal(r.body.data.nhanXet,'Hoàn thành tốt');assert.equal(reg.trangThai,'HOAN_THANH');assert.equal(calls.at(-1).sql,'COMMIT');});
  await t.test('case 7: duplicate POST returns 409',async()=>{const r=await request('/lecturer/evaluations/9','POST',input);assert.equal(r.status,409);assert.equal(r.body.message,'Sinh viên đã được đánh giá.');});
- await t.test('case 8: PUT updates same record and recalculates rounded average',async()=>{const r=await request('/lecturer/evaluations/9','PUT',{...input,diemChuyenMon:9.25,diemThaiDo:8.2,diemBaoCao:8.13});assert.equal(r.status,200);assert.equal(r.body.data.id,'1');assert.equal(r.body.data.diemTong,8.53);});
- await t.test('case 9: student ignores forged IDs and only reads own result',async()=>{const mine=await request('/student/evaluation?sinhVienId=999&registrationId=999','GET',undefined,'SINH_VIEN','22');assert.equal(mine.status,200);assert.equal(mine.body.evaluation.diemTong,8.53);const other=await request('/student/evaluation?sinhVienId=7&registrationId=9','GET',undefined,'SINH_VIEN','23');assert.equal(other.body.evaluation,null);assert.equal(other.body.internship,null);assert.equal((await request('/student/evaluation')).status,403);});
+ await t.test('case 8: PUT updates same record, recalculates score and requires republication',async()=>{const r=await request('/lecturer/evaluations/9','PUT',{...input,diemChuyenMon:9.25,diemThaiDo:8.2,diemBaoCao:8.13});assert.equal(r.status,200);assert.equal(r.body.data.id,'1');assert.equal(r.body.data.diemTong,8.53);assert.match(calls.find(x=>x.sql.startsWith('UPDATE danh_gia_thuc_tap AS dg')).sql,/cong_bo=false,nguoi_cong_bo_id=NULL,ngay_cong_bo=NULL/);});
+ await t.test('case 9: student ignores forged IDs and only reads own published result',async()=>{calls.length=0;const mine=await request('/student/evaluation?sinhVienId=999&registrationId=999','GET',undefined,'SINH_VIEN','22');assert.equal(mine.status,200);assert.equal(mine.body.evaluation.diemTong,8.53);assert.match(calls.find(x=>x.sql.includes('FROM danh_gia_thuc_tap dg')).sql,/dg\.cong_bo=true/);const other=await request('/student/evaluation?sinhVienId=7&registrationId=9','GET',undefined,'SINH_VIEN','23');assert.equal(other.body.evaluation,null);assert.equal(other.body.internship,null);assert.equal((await request('/student/evaluation')).status,403);});
  await t.test('admin can read results but has no grading route',async()=>{
    const r=await request('/admin/evaluations','GET',undefined,'ADMIN','1');assert.equal(r.status,200);assert.equal(r.body.data[0].canEvaluate,false);assert.equal(r.body.data[0].evaluation.diemTong,8.53);
    const d=await request('/admin/evaluations/9','GET',undefined,'ADMIN','1');assert.equal(d.status,200);assert.equal(d.body.canEvaluate,false);
    assert.equal((await request('/admin/evaluations')).status,403);
+   assert.equal((await request('/admin/evaluations/9/publish','PATCH',{congBo:true},'GIANG_VIEN','33')).status,403);
+   const published=await request('/admin/evaluations/9/publish','PATCH',{congBo:true},'ADMIN','1');assert.equal(published.status,200);assert.equal(published.body.data.congBo,true);
+   assert.equal((await request('/admin/evaluations/9/publish','PATCH',{congBo:'true'},'ADMIN','1')).status,400);
    const token=jwt.sign({id:'1',email:'admin@tvu.edu.vn',vaiTro:'ADMIN'},process.env.JWT_SECRET,{expiresIn:'1m'});
    for(const method of ['POST','PUT'])assert.equal((await fetch(base+'/admin/evaluations/9',{method,headers:{Authorization:'Bearer '+token}})).status,404);
  });

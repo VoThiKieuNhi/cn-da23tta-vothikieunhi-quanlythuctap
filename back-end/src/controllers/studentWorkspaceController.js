@@ -3,10 +3,10 @@ async function workspace(req,res){
  try {
   const student=(await pool.query('SELECT id,ma_sinh_vien AS "maSinhVien",ho_ten AS "hoTen",lop,nganh,so_dien_thoai AS "soDienThoai",to_char(ngay_sinh,\'YYYY-MM-DD\') AS "ngaySinh",gioi_tinh AS "gioiTinh",khoa_hoc AS "khoaHoc" FROM sinh_vien WHERE nguoi_dung_id=$1',[req.user.id])).rows[0];
   if(!student)return res.status(403).json({success:false,message:'Tài khoản chưa có hồ sơ sinh viên.'});
-  const registration=(await pool.query(`SELECT dk.id,dk.trang_thai AS "trangThai",dk.ly_do_tu_choi AS "lyDoTuChoi",dk.vi_tri_thuc_tap AS "viTriThucTap",
+  const registration=(await pool.query(`SELECT dk.id,dk.trang_thai AS "trangThai",dk.ly_do_tu_choi AS "lyDoTuChoi",dk.trang_thai_kiem_duyet AS "trangThaiKiemDuyet",dk.ly_do_kiem_duyet AS "lyDoKiemDuyet",dk.hinh_thuc AS "hinhThuc",COALESCE(dn.ten_doanh_nghiep,dk.ten_doanh_nghiep_tu_tim) AS "tenDoanhNghiep",dk.vi_tri_thuc_tap AS "viTriThucTap",
    dk.ngay_tao AS "ngayDangKy",to_char(dk.ngay_bat_dau,'YYYY-MM-DD') AS "ngayBatDau",to_char(dk.ngay_ket_thuc,'YYYY-MM-DD') AS "ngayKetThuc",
-   dn.ten_doanh_nghiep AS "tenDoanhNghiep",dn.dia_chi AS "diaChi",dt.hoc_ky AS "hocKy",dt.nam_hoc AS "namHoc"
-   FROM dang_ky_thuc_tap dk JOIN doanh_nghiep dn ON dn.id=dk.doanh_nghiep_id JOIN dot_thuc_tap dt ON dt.id=dk.dot_thuc_tap_id
+   COALESCE(dn.dia_chi,dk.dia_chi_doanh_nghiep_tu_tim) AS "diaChi",dt.hoc_ky AS "hocKy",dt.nam_hoc AS "namHoc"
+   FROM dang_ky_thuc_tap dk LEFT JOIN doanh_nghiep dn ON dn.id=dk.doanh_nghiep_id JOIN dot_thuc_tap dt ON dt.id=dk.dot_thuc_tap_id
    WHERE dk.sinh_vien_id=$1 ORDER BY dk.ngay_tao DESC,dk.id DESC LIMIT 1`,[student.id])).rows[0]||null;
   let lecturers=[],progress=[],reports=[],evaluations=[];
   if(registration){

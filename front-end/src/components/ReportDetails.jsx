@@ -1,6 +1,5 @@
 import { formatTime } from '../utils/studentWorkspace'
 import { reportLabels } from '../utils/reportLabels'
-import '../assets/css/reports.css'
 export function ReportBadge({ status }) { return <span className={`report-badge report-${status || 'empty'}`}>{reportLabels[status] || 'Chưa nộp'}</span> }
 export default function ReportDetails({ report }) {
   const pairs = [['Tên báo cáo', report.tenBaoCao], ['Tên file', report.tenFile], ['Ngày nộp', formatTime(report.ngayNop)]]

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { WorkspaceBoundary } from '../../components/StudentWorkspace'
 import { getOpenInternshipPeriods, getMyRegistration } from '../../services/studentInternshipService'
 import StudentDashboardView from './StudentDashboardView'
-import '../../assets/css/student-dashboard-v2.css'
 
 export default function StudentDashboard() {
   const [summary, setSummary] = useState({ loading: true }), [revision, setRevision] = useState(0)

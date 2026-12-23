@@ -37,13 +37,13 @@ const db = { async connect() { return { ...db, release() {} }; }, async query(sq
   }
   if (failWrite && /^(INSERT|UPDATE|DELETE)/.test(sql)) throw Object.assign(new Error('private database error'), { code: 'XX000' });
   if (sql.startsWith('INSERT INTO bao_cao_thuc_tap')) {
-    assert.equal(p[0], reg.id); assert.match(sql, /CURRENT_TIMESTAMP,'DA_NOP'/); assert.equal(p.length, 4);
+    assert.equal(p[0], reg.id); assert.match(sql, /CURRENT_TIMESTAMP,'DA_NOP'/); assert.equal(p.length, 5); assert.equal(p[4], pdf.length);
     if (report) throw Object.assign(new Error('duplicate'), { code: '23505' });
-    report = { id: '1', registrationId: p[0], tenBaoCao: p[1], tenFile: p[2], storedPath: p[3], trangThai: 'DA_NOP', nhanXetGiangVien: null, ngayNop: '2026-10-02T03:00:00Z' }; return result(report, sql);
+    report = { id: '1', registrationId: p[0], tenBaoCao: p[1], tenFile: p[2], storedPath: p[3], kichThuocBytes: p[4], trangThai: 'DA_NOP', trangThaiDangKy: reg.trangThai, hocKy: 'HK1', namHoc: '2026-2027', nhanXetGiangVien: null, ngayNop: '2026-10-02T03:00:00Z' }; return result(report, sql);
   }
   if (sql.startsWith('UPDATE bao_cao_thuc_tap AS bc SET ten_bao_cao')) {
-    assert.equal(p[3], report.id); assert.equal(p[4], reg.id); assert.doesNotMatch(sql.split('WHERE')[0], /nhan_xet_giang_vien/);
-    Object.assign(report, { tenBaoCao: p[0], tenFile: p[1], storedPath: p[2], trangThai: 'DA_NOP', ngayNop: '2026-10-03T03:00:00Z' }); return result(report, sql);
+    assert.equal(p[4], report.id); assert.equal(p[5], reg.id); assert.doesNotMatch(sql.split('WHERE')[0], /nhan_xet_giang_vien/);
+    Object.assign(report, { tenBaoCao: p[0], tenFile: p[1], storedPath: p[2], kichThuocBytes: p[3] ?? report.kichThuocBytes, trangThai: 'DA_NOP', ngayNop: '2026-10-03T03:00:00Z' }); return result(report, sql);
   }
   if (sql.startsWith('UPDATE bao_cao_thuc_tap AS bc SET trang_thai')) {
     assert.equal(p[2], report.id); report.trangThai = p[0]; if (p[1] !== null) report.nhanXetGiangVien = p[1]; return result(report, sql);
@@ -76,7 +76,7 @@ test('report upload, review and download lifecycle', async t => {
     const list = await request('/student/reports'); assert.equal(list.body.report, null); assert.equal(list.body.canSubmit, true);
   });
   await t.test('case 1: upload PDF saves safe file and ignores forged registration ID', async () => {
-    const r = await request('/student/reports', 'POST', upload()); assert.equal(r.status, 201); assert.equal(r.body.data.trangThai, 'DA_NOP'); assert.equal(r.body.data.tenBaoCao, 'Báo cáo kiểm thử'); assert.equal(r.body.data.registrationId, reg.id); assert.ok(!JSON.stringify(r.body).includes('storedPath'));
+    const r = await request('/student/reports', 'POST', upload('Báo cáo thực tập.pdf')); assert.equal(r.status, 201); assert.equal(r.body.data.trangThai, 'DA_NOP'); assert.equal(r.body.data.tenBaoCao, 'Báo cáo kiểm thử'); assert.equal(r.body.data.tenFile, 'Báo cáo thực tập.pdf'); assert.equal(r.body.data.registrationId, reg.id); assert.ok(!JSON.stringify(r.body).includes('storedPath'));
     assert.deepEqual(await fs.readFile(await files.resolveFile(report.storedPath)), pdf);
     assert.equal((await request('/student/reports', 'POST', upload())).status, 409); assert.equal(created.size, 1);
   });
@@ -89,7 +89,7 @@ test('report upload, review and download lifecycle', async t => {
     for (const [path, method, body] of [['/lecturer/reports/1', 'GET'], ['/lecturer/reports/1/download', 'GET'], ['/lecturer/reports/1/request-revision', 'PUT', { nhanXet: 'Sai quyền' }], ['/lecturer/reports/1/approve', 'PUT']]) assert.equal((await request(path, method, body, 'GIANG_VIEN', '44')).status, 403);
   });
   await t.test('owner and assigned lecturer download correct bytes, other student denied', async () => {
-    const s = await request('/student/reports/1/download'); assert.equal(s.status, 200); assert.deepEqual(s.body, pdf); assert.match(s.headers.get('content-disposition'), /^attachment/); assert.equal(s.headers.get('x-content-type-options'), 'nosniff');
+    const s = await request('/student/reports/1/download'); assert.equal(s.status, 200); assert.deepEqual(s.body, pdf); assert.match(s.headers.get('content-disposition'), /^attachment/); assert.match(s.headers.get('content-disposition'), /filename\*=UTF-8''B%C3%A1o%20c%C3%A1o%20th%E1%BB%B1c%20t%E1%BA%ADp\.pdf/); assert.equal(s.headers.get('x-content-type-options'), 'nosniff');
     const g = await request('/lecturer/reports/1/download', 'GET', undefined, 'GIANG_VIEN', '33'); assert.equal(g.status, 200); assert.deepEqual(g.body, pdf);
     for (const [path, method, body] of [['/student/reports/1/download', 'GET'], ['/student/reports/1', 'PUT', upload()], ['/student/reports/1', 'DELETE']]) assert.equal((await request(path, method, body, 'SINH_VIEN', '23')).status, 404);
   });
@@ -106,7 +106,7 @@ test('report upload, review and download lifecycle', async t => {
   await t.test('title-only update retains file', async () => { const old = report.storedPath; const r = await request('/student/reports/1', 'PUT', { tenBaoCao: 'Tiêu đề mới' }); assert.equal(r.status, 200); assert.equal(report.storedPath, old); });
   await t.test('case 7: assigned lecturer approves submitted report', async () => { const r = await request('/lecturer/reports/1/approve', 'PUT', undefined, 'GIANG_VIEN', '33'); assert.equal(r.status, 200); assert.equal(r.body.data.trangThai, 'DA_DUYET'); assert.equal(report.nhanXetGiangVien, 'Bổ sung kết luận'); });
   await t.test('case 8: approved report cannot be edited or deleted', async () => { const old = report.storedPath; assert.equal((await request('/student/reports/1', 'PUT', upload())).status, 409); assert.equal((await request('/student/reports/1', 'DELETE')).status, 409); assert.equal(report.storedPath, old); assert.equal((await request('/student/reports')).body.report.canEdit, false); });
-  await t.test('search/status filters scoped, no filesystem path in responses', async () => { const r = await request('/lecturer/reports?search=Test&trangThai=DA_DUYET', 'GET', undefined, 'GIANG_VIEN', '33'); assert.equal(r.status, 200); assert.equal(r.body.data.length, 1); assert.ok(!JSON.stringify(r.body).includes('storedPath')); assert.equal((await request('/lecturer/reports?trangThai=BAD', 'GET', undefined, 'GIANG_VIEN', '33')).status, 400); });
+  await t.test('report list returns persisted size, period, and evaluation eligibility', async () => { const r = await request('/lecturer/reports?search=Test&trangThai=DA_DUYET', 'GET', undefined, 'GIANG_VIEN', '33'); assert.equal(r.status, 200); assert.equal(r.body.data.length, 1); assert.equal(Number(r.body.data[0].kichThuocBytes), pdf.length); assert.equal(r.body.data[0].hocKy, 'HK1'); assert.equal(r.body.data[0].namHoc, '2026-2027'); assert.equal(r.body.data[0].canEvaluate, true); assert.equal(r.body.data[0].evaluationStatus, 'CHUA_CHAM'); assert.ok(!JSON.stringify(r.body).includes('storedPath')); assert.equal((await request('/lecturer/reports?trangThai=BAD', 'GET', undefined, 'GIANG_VIEN', '33')).status, 400); });
   await t.test('failed DB update removes new file and retains old file', async () => {
     report.trangThai = 'DA_NOP'; const old = report.storedPath; failWrite = true;
     const r = await request('/student/reports/1', 'PUT', upload()); failWrite = false; assert.equal(r.status, 500); assert.ok(!JSON.stringify(r.body).includes('private')); assert.equal(report.storedPath, old); await files.resolveFile(old);

@@ -1,4 +1,4 @@
-const { emailError, isValidPhone, passwordError, messages } = require('../utils/validators');
+const { emailError, isValidPhone, messages } = require('../utils/validators');
 const bcrypt = require('bcryptjs');
 const pool = require('../config/database');
 const reference = require('../services/referenceService');
@@ -32,14 +32,14 @@ function input(body, creating) {
   data.gioiTinh = body.gioiTinh || null;
   if (data.gioiTinh && !['NAM','NU','KHAC'].includes(data.gioiTinh)) throw fail(400, 'Giới tính không hợp lệ.');
   data.ngaySinh = body.ngaySinh || null;
-  if (data.ngaySinh) {
-    const date = new Date(data.ngaySinh);
-    if (typeof data.ngaySinh !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.ngaySinh) ||
-      !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== data.ngaySinh || date > new Date() || data.ngaySinh < '0001-01-01') throw fail(400, 'Ngày sinh không hợp lệ.');
-  }
+  if (typeof data.ngaySinh !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.ngaySinh)) throw fail(400, 'Ngày sinh là bắt buộc và phải theo định dạng hợp lệ.');
+  const date = new Date(`${data.ngaySinh}T00:00:00.000Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== data.ngaySinh || data.ngaySinh > new Date().toISOString().slice(0, 10)) throw fail(400, 'Ngày sinh không hợp lệ.');
+  if (body.password !== undefined || body.confirmPassword !== undefined) throw fail(400, 'Mật khẩu được tạo tự động từ ngày sinh.');
   if (creating) {
-    if (passwordError(body.password)) throw fail(400, passwordError(body.password));
-    data.password = body.password;
+    if (body.dangHoatDong !== undefined && typeof body.dangHoatDong !== 'boolean') throw fail(400, 'Trạng thái tài khoản không hợp lệ.');
+    data.dangHoatDong = body.dangHoatDong ?? true;
+    data.password = `${data.ngaySinh.slice(8,10)}${data.ngaySinh.slice(5,7)}${data.ngaySinh.slice(0,4)}`;
   } else {
     if (typeof body.dangHoatDong !== 'boolean') throw fail(400, 'Trạng thái tài khoản không hợp lệ.');
     data.dangHoatDong = body.dangHoatDong;
@@ -113,7 +113,7 @@ async function create(req,res) {
     const record=await transaction(async client=>{
       await reference.validateStudent(client,d);
       await checkDuplicates(client,d);
-      const account=await client.query('INSERT INTO nguoi_dung (email,mat_khau_hash,vai_tro,dang_hoat_dong) VALUES ($1,$2,$3,$4) RETURNING id',[d.email,hash,'SINH_VIEN',true]);
+      const account=await client.query('INSERT INTO nguoi_dung (email,mat_khau_hash,vai_tro,dang_hoat_dong,must_change_password) VALUES ($1,$2,$3,$4,false) RETURNING id',[d.email,hash,'SINH_VIEN',d.dangHoatDong]);
       const student=await client.query(`INSERT INTO sinh_vien (nguoi_dung_id,ma_sinh_vien,ho_ten,ngay_sinh,gioi_tinh,so_dien_thoai,lop,nganh,khoa_hoc)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,[account.rows[0].id,d.maSinhVien,d.hoTen,d.ngaySinh,d.gioiTinh,d.soDienThoai,d.lop,d.nganh,d.khoaHoc]);
       return getRecord(client,student.rows[0].id);

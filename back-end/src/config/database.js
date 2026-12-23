@@ -3,12 +3,18 @@ const { Pool, types } = require('pg');
 types.setTypeParser(1114, value => new Date(value.replace(' ', 'T') + '+07:00'));
 types.setTypeParser(1082, value => value);
 
+const connectionString = process.env.DATABASE_URL;
 const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT),
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
+  ...(connectionString
+    ? { connectionString }
+    : {
+        host: process.env.DB_HOST,
+        port: Number(process.env.DB_PORT),
+        database: process.env.DB_NAME,
+        user: process.env.DB_USER,
+        password: process.env.DB_PASSWORD,
+      }),
+  ...(process.env.DATABASE_SSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {}),
   connectionTimeoutMillis: 5000,
   options: '-c timezone=Asia/Ho_Chi_Minh',
 });

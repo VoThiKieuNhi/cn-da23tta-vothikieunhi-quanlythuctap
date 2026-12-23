@@ -1,29 +1,25 @@
-import { Link } from 'react-router-dom'
-import { EmptyState } from './StudentWorkspace'
 import { periodLabel } from '../utils/lecturerDisplay'
+import { Button, EmptyState as UiEmptyState, PageHeader, Pagination, SearchBar, Select, SkeletonRows, StatCard, StatGrid } from './ui'
+import { EmptyState } from './StudentWorkspace'
 
-export function LecturerHeader({ title, subtitle, progress = false }) {
-  return <header className="lec-heading"><div><h1>{title}</h1><p>{subtitle}</p></div><nav aria-label="Đường dẫn"><Link to="/lecturer/students">Trang chủ</Link><i className="bi bi-chevron-right" aria-hidden="true" />{progress && <><Link to="/lecturer/students">Sinh viên hướng dẫn</Link><i className="bi bi-chevron-right" aria-hidden="true" /></>}<span aria-current="page">{progress ? 'Chi tiết tiến độ' : title}</span></nav></header>
-}
+// Tiêu đề trang: breadcrumb đã hiển thị ở header chung, nên ở đây chỉ còn tiêu đề + mô tả.
+export function LecturerHeader({ title, subtitle }) { return <PageHeader title={title} subtitle={subtitle} /> }
 export function LecturerStats({ items }) {
-  return <div className="lec-stats">{items.map(({ label, value, icon, tone = 'blue' }, index) => <section className="lec-stat" key={label} style={{ animationDelay: `${index * 50}ms` }}><span className={`lec-icon ${tone}`}><i className={`bi bi-${icon}`} aria-hidden="true" /></span><div><strong>{value ?? '—'}</strong><p>{label}</p></div></section>)}</div>
+  return <StatGrid>{items.map(({ label, value, icon, tone = 'blue' }) => <StatCard key={label} label={label} value={value ?? null} icon={icon} tone={tone} />)}</StatGrid>
 }
 export function LecturerBoundary({ state, retry, empty, children }) {
-  if (state.loading) return <div className="lec-state" role="status"><span className="spinner-border spinner-border-sm" aria-hidden="true" /><p>Đang tải dữ liệu...</p></div>
-  if (state.error) return <div className="lec-state" role="alert"><i className="bi bi-exclamation-circle" aria-hidden="true" /><p>{state.error}</p><button className="btn btn-outline-primary" onClick={retry}>Thử lại</button></div>
+  if (state.loading) return <SkeletonRows rows={6} columns={6} />
+  if (state.error) return <UiEmptyState tone="error" icon="exclamation-circle" title="Không thể tải dữ liệu" description={state.error} action={<Button icon="arrow-clockwise" onClick={retry}>Thử lại</Button>} />
   if (empty) return <EmptyState text={empty} />
   return children
 }
 export function LecturerFilters({ search, onSearch, status, onStatus, statuses, period, onPeriod, rows, onSubmit, placeholder }) {
   const periods = [...new Set(rows.map(periodLabel).filter(Boolean))]
-  return <form className="lec-filters" onSubmit={event => { event.preventDefault(); onSubmit() }}>
-    <div className="lec-search"><i className="bi bi-search" aria-hidden="true" /><input className="form-control" aria-label="Tìm kiếm" placeholder={placeholder} maxLength={200} value={search} onChange={event => onSearch(event.target.value)} /></div>
-    <select className="form-select" aria-label="Đợt thực tập" disabled={!periods.length} title={!periods.length ? 'API hiện chưa cung cấp thông tin đợt thực tập.' : undefined} value={period} onChange={event => onPeriod(event.target.value)}><option value="">{periods.length ? 'Tất cả đợt thực tập' : 'Chưa có dữ liệu đợt'}</option>{periods.map(value => <option key={value}>{value}</option>)}</select>
-    <select className="form-select" aria-label="Trạng thái" value={status} onChange={event => onStatus(event.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-    <button className="btn btn-primary" type="submit"><i className="bi bi-search" aria-hidden="true" /> Tìm kiếm</button>
+  return <form className="filter-bar" onSubmit={event => { event.preventDefault(); onSubmit() }}>
+    <SearchBar value={search} onChange={onSearch} placeholder={placeholder} label="Tìm kiếm" />
+    <Select aria-label="Đợt thực tập" wrapperClass="filter-select" disabled={!periods.length} title={!periods.length ? 'API hiện chưa cung cấp thông tin đợt thực tập.' : undefined} value={period} onChange={event => onPeriod(event.target.value)} placeholder={periods.length ? 'Tất cả đợt thực tập' : 'Chưa có dữ liệu đợt'} options={periods} />
+    <Select aria-label="Trạng thái" wrapperClass="filter-select" value={status} onChange={event => onStatus(event.target.value)} placeholder="Tất cả trạng thái" options={Object.entries(statuses).map(([value, label]) => ({ value, label }))} />
+    <Button type="submit" icon="refresh" variant="secondary">Làm mới</Button>
   </form>
 }
-export function LecturerPagination({ total, page, onPage, size = 10 }) {
-  const pages = Math.max(1, Math.ceil(total / size)), current = Math.min(page, pages)
-  return <footer className="lec-pagination"><span>Hiển thị {total ? (current - 1) * size + 1 : 0}–{Math.min(current * size, total)} trong {total} kết quả</span><div><button className="btn btn-light btn-sm" aria-label="Trang trước" disabled={current <= 1} onClick={() => onPage(current - 1)}><i className="bi bi-chevron-left" /></button><span aria-live="polite">{current} / {pages}</span><button className="btn btn-light btn-sm" aria-label="Trang sau" disabled={current >= pages} onClick={() => onPage(current + 1)}><i className="bi bi-chevron-right" /></button></div></footer>
-}
+export function LecturerPagination({ total, page, onPage, size = 10 }) { return <Pagination total={total} page={page} onPage={onPage} size={size} /> }

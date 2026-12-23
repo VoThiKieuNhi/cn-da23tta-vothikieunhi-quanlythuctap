@@ -4,18 +4,16 @@ export const dashboardPaths = {
   ADMIN: '/admin/dashboard',
   SINH_VIEN: '/student/dashboard',
   GIANG_VIEN: '/lecturer/dashboard',
+  MENTOR: '/mentor/dashboard',
 }
 
-export async function login(email, password, remember, selectedRole) {
-  const { data } = await api.post('/auth/login', { email: email.trim().toLowerCase(), password })
+export async function login(email, password, remember, admin = false) {
+  const endpoint = admin ? '/auth/admin/login' : '/auth/login'
+  const { data } = await api.post(endpoint, { email: email.trim().toLowerCase(), password })
   if (!data.success || !data.token || !dashboardPaths[data.user?.vaiTro]) {
     throw new Error('Invalid authentication response')
   }
-  if (data.user.vaiTro !== selectedRole) {
-    const error = new Error('Account role mismatch')
-    error.code = 'LOGIN_ROLE_MISMATCH'
-    throw error
-  }
+  if (admin && data.user.vaiTro !== 'ADMIN') throw new Error('Invalid admin authentication response')
   try {
     localStorage.setItem('accessToken', data.token)
     localStorage.setItem('currentUser', JSON.stringify(data.user))
