@@ -14,3 +14,30 @@ back-end/uploads/*
 !back-end/uploads/reports/
 back-end/uploads/reports/*
 !back-end/uploads/reports/.gitkeep
+
+# Local backups and exported archives must remain outside version control.
+.backups/
+**/.backups/
+_backups/
+**/_backups/
+back-end/backups/
+**/backups/
+*.zip
+*.dump
+*.backup
+*.bak
+
+# Temporary build, editor, and scratch files.
+tmp/
+temp/
+**/tmp/
+**/temp/
+*.tmp
+*.tmp.*
+*.temp
+*.swp
+
+/.backups/
+/_backups/
+/back-end/backups/
+/HTQL_ThucTap_*.zip
