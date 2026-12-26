@@ -29,9 +29,9 @@ body.shell-lock { overflow: hidden; }
 .shell-nav-link:active { animation: shell-nav-ripple 360ms ease-out; }
 @keyframes shell-nav-ripple { 0% { box-shadow: 0 4px 14px rgba(37,99,235,.24), 0 0 0 0 rgba(243,217,139,.32); } 100% { box-shadow: 0 4px 14px rgba(37,99,235,.24), 0 0 0 10px rgba(243,217,139,0); } }
 .shell-nav-link span { overflow: hidden; text-overflow: ellipsis; }
-.shell-nav-link.active { background: linear-gradient(105deg, rgba(37,99,235,.98), rgba(29,78,160,.88)); color: #fff; font-weight: 600; box-shadow: 0 4px 14px rgba(37,99,235,.32), inset 0 1px rgba(255,255,255,.12); }
+.shell-nav-link.active { background: linear-gradient(105deg, rgba(255,255,255,.13), rgba(var(--accent-rgb),.19)); -webkit-backdrop-filter: saturate(1.08) blur(8px); backdrop-filter: saturate(1.08) blur(8px); color: #fff; font-weight: 600; box-shadow: 0 6px 16px rgba(0,0,0,.16), inset 0 0 0 1px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.12); }
 .shell-nav-link.active::before { opacity: 1; transform: scaleY(1); }
-.shell-nav-link.active:hover { background: linear-gradient(105deg, #3478ef, #2859b4); }
+.shell-nav-link.active:hover { background: linear-gradient(105deg, rgba(255,255,255,.18), rgba(var(--accent-rgb),.24)); }
 .shell-sidebar-foot { position: relative; z-index: 1; padding: .75rem; border-top: 1px solid rgba(255,255,255,.08); }
 .shell-slogan { margin: 0 .5rem .6rem; font-size: var(--fs-xs); color: rgba(255,255,255,.5); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shell-logout:hover, .shell-logout:focus-visible { background: linear-gradient(105deg, rgba(190,48,55,.24), rgba(130,35,48,.13)); color: #FFD3D3; box-shadow: 0 5px 14px rgba(80,15,25,.18); }

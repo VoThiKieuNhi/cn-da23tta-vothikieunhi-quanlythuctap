@@ -87,7 +87,7 @@
 
 /* --- Thẻ thống kê --- */
 .ui-stat-grid { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
-.ui-stat { position: relative; display: flex; align-items: center; gap: .95rem; padding: 1.1rem 1.15rem; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-lg); box-shadow: var(--shadow-xs); min-width: 0; color: inherit; transition: box-shadow var(--t-base), transform var(--t-base), border-color var(--t-base); }
+.ui-stat { position: relative; display: flex; align-items: center; gap: .95rem; padding: 1.1rem 1.15rem; background: rgba(255,255,255,.76); -webkit-backdrop-filter: saturate(1.08) blur(8px); backdrop-filter: saturate(1.08) blur(8px); border: 1px solid rgba(255,255,255,.86); border-radius: var(--r-lg); box-shadow: 0 8px 20px rgba(11,37,69,.055), inset 0 1px 0 rgba(255,255,255,.82); min-width: 0; color: inherit; transition: box-shadow var(--t-base), transform var(--t-base), border-color var(--t-base); }
 .ui-stat.is-link:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); border-color: #C5D4EA; color: inherit; }
 .ui-stat-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; flex: none; }
 .tone-blue { background: var(--c-secondary-50); color: var(--c-secondary); }
