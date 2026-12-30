@@ -46,7 +46,7 @@ export default function StudentDashboardContent({ data, summary, onRetry }) {
           <div className="reg-status"><span>Trạng thái đăng ký</span><StatusBadge status={registration.trangThai} /></div>
           <dl className="info-list">{[
             ['Doanh nghiệp', registration.tenDoanhNghiep], ['Vị trí thực tập', registration.viTriThucTap],
-            ['Cán bộ hướng dẫn', current?.canBoHuongDan || (summary.loading ? 'Đang tải…' : summary.error ? 'Chưa tải được' : 'Chưa có dữ liệu')],
+            ['Cán bộ hướng dẫn', current?.canBoHuongDan || (summary.loading ? 'Đang tải…' : summary.error ? 'Chưa tải được' : current?.trangThai === 'DA_DUYET' ? 'Chưa liên kết cán bộ hướng dẫn' : 'Chưa có dữ liệu')],
             ['Giảng viên hướng dẫn', data.lecturers.map(item => item.hoTen).join(', ') || 'Chưa phân công'],
             ['Thời gian', `${formatDate(registration.ngayBatDau)} – ${formatDate(registration.ngayKetThuc)}`], ['Địa điểm', registration.diaChi],
           ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Chưa có dữ liệu'}</dd></div>)}</dl>

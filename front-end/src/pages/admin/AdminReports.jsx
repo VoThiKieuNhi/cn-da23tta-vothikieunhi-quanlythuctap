@@ -13,13 +13,23 @@ const labels = { ...registrationLabels, ...reportLabels }
 const colors = ['#1677ff', '#ffbd4a', '#27bb91', '#8b78ed', '#ef7183']
 const empty = <div className="admin-empty"><Icon name="inbox" /><p>Không có dữ liệu phù hợp với bộ lọc hiện tại.</p></div>
 const metrics = [['tongSinhVien', 'Tổng sinh viên thực tập', 'people', 'blue'], ['choDuyet', 'Chờ duyệt', 'clock', 'orange'], ['dangThucTap', 'Đang thực tập', 'briefcase', 'purple'], ['hoanThanh', 'Hoàn thành', 'check-circle', 'green'], ['baoCaoDaDuyet', 'Báo cáo đã duyệt', 'file-check', 'blue'], ['daDanhGia', 'Đã đánh giá', 'award', 'green']]
+const reportCellClass = (key, label = '') => {
+  const value = (String(key) + ' ' + String(label)).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+  if (/mssv|masinhvien|magiangvien|ma gv/.test(value)) return 'identifier-cell'
+  if (/email/.test(value)) return 'email-cell'
+  if (/trang thai|trangthai|status/.test(value)) return 'status-cell'
+  if (/ngay|thoi gian|date|time/.test(value)) return 'date-cell'
+  if (/thao tac|action/.test(value)) return 'actions-cell'
+  if (/ho ten|hoten|sinh vien|student|name/.test(value)) return 'name-cell'
+  return ''
+}
 function Table({ columns, rows, offset = 0 }) {
-  return <div className="table-responsive"><table className="table align-middle"><thead><tr><th>STT</th>{columns.map(([key, label]) => <th key={key}>{label}</th>)}</tr></thead><tbody>{rows.length ? rows.map((row, i) => <tr key={row.id || i}><td>{offset + i + 1}</td>{columns.map(([key, , format]) => <td key={key}>{format ? format(row[key]) : row[key] ?? '-'}</td>)}</tr>) : <tr><td colSpan={columns.length + 1}>{empty}</td></tr>}</tbody></table></div>
+  return <div className="table-responsive"><table className="table align-middle admin-report-table"><thead><tr><th>STT</th>{columns.map(([key, label]) => <th key={key} className={reportCellClass(key, label)}>{label}</th>)}</tr></thead><tbody>{rows.length ? rows.map((row, i) => <tr key={row.id || i}><td>{offset + i + 1}</td>{columns.map(([key, label, format]) => <td key={key} className={reportCellClass(key, label)}>{format ? format(row[key]) : row[key] ?? '-'}</td>)}</tr>) : <tr><td colSpan={columns.length + 1}>{empty}</td></tr>}</tbody></table></div>
 }
 function Panel({ title, children }) { return <section className="admin-panel"><div className="admin-panel-heading"><h2>{title}</h2></div>{children}</section> }
 function Donut({ rows }) {
   if (!rows.some(r => r.soLuong > 0)) return empty
-  return <div className="admin-chart admin-doughnut"><Doughnut data={{ labels: rows.map(r => labels[r.trangThai] || r.trangThai), datasets: [{ data: rows.map(r => r.soLuong), backgroundColor: colors, borderWidth: 3 }] }} options={{ maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, cutout: '65%' }} /></div>
+  return <div className="admin-chart admin-doughnut"><Doughnut data={{ labels: rows.map(r => labels[r.trangThai] || 'Chưa xác định'), datasets: [{ data: rows.map(r => r.soLuong), backgroundColor: colors, borderWidth: 3 }] }} options={{ maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, cutout: '65%' }} /></div>
 }
 export default function AdminReports() {
   const [draft, setDraft] = useState(initial), [query, setQuery] = useState(initial), [page, setPage] = useState(1)

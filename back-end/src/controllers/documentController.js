@@ -92,6 +92,58 @@ async function saveCatalog(req, res) {
   } catch (error) { if (newPath) await files.cleanup(newPath); respond(res, error); }
 }
 
+async function removeCatalog(req, res) {
+  let connection;
+  let storedPath = null;
+  try {
+    const templateId = String(req.params.id);
+    if (!/^[1-9]\d{0,18}$/.test(templateId)) throw fail(400, 'ID biểu mẫu không hợp lệ.');
+    connection = await pool.connect();
+    await connection.query('BEGIN');
+    const template = (await connection.query(
+      'SELECT id,ten_tai_lieu AS "tenTaiLieu",cong_bo AS "congBo",duong_dan_file AS "storedPath" FROM tai_lieu_bieu_mau WHERE id=$1 FOR UPDATE',
+      [templateId],
+    )).rows[0];
+    if (!template) throw fail(404, 'Không tìm thấy biểu mẫu.');
+    const submissions = (await connection.query(
+      'SELECT EXISTS(SELECT 1 FROM ho_so_tai_lieu_sinh_vien WHERE tai_lieu_bieu_mau_id=$1) AS used',
+      [templateId],
+    )).rows[0].used;
+
+    if (submissions) {
+      if (template.congBo) {
+        await connection.query(
+          'UPDATE tai_lieu_bieu_mau SET cong_bo=false,ngay_cong_bo=NULL,ngay_cap_nhat=CURRENT_TIMESTAMP WHERE id=$1',
+          [templateId],
+        );
+      }
+      await connection.query('COMMIT');
+      return res.json({
+        success: true,
+        archived: true,
+        message: template.congBo
+          ? 'Biểu mẫu đã có hồ sơ liên quan nên được ngừng công bố, dữ liệu hồ sơ và tệp được giữ nguyên.'
+          : 'Biểu mẫu đã có hồ sơ liên quan; dữ liệu và tệp được giữ nguyên.',
+      });
+    }
+
+    await connection.query('DELETE FROM tai_lieu_bieu_mau WHERE id=$1', [templateId]);
+    await connection.query('COMMIT');
+    const sharedPath = (await pool.query(
+      'SELECT EXISTS(SELECT 1 FROM tai_lieu_bieu_mau WHERE duong_dan_file=$1) AS shared',
+      [template.storedPath],
+    )).rows[0].shared;
+    if (!sharedPath) storedPath = template.storedPath;
+    if (storedPath) await files.cleanup(storedPath);
+    return res.json({ success: true, archived: false, message: 'Đã xóa biểu mẫu.' });
+  } catch (error) {
+    if (connection) await connection.query('ROLLBACK').catch(() => {});
+    return respond(res, error);
+  } finally {
+    connection?.release();
+  }
+}
+
 async function studentSubmissions(req, res) {
   try {
     const rows = (await pool.query(`SELECT ${submissionFields} FROM ho_so_tai_lieu_sinh_vien h JOIN sinh_vien sv ON sv.id=h.sinh_vien_id JOIN dot_thuc_tap dt ON dt.id=h.dot_thuc_tap_id WHERE sv.nguoi_dung_id=$1 ORDER BY h.ngay_nop DESC,h.id DESC`, [req.user.id])).rows;
@@ -217,4 +269,4 @@ async function sharedDownload(req, res) {
   } catch (error) { respond(res, error); }
 }
 
-module.exports = { catalog, saveCatalog, studentSubmissions, adminSubmissions, submit, review, download, sharedDownload, detailSubmission, categories, statuses };
+module.exports = { catalog, saveCatalog, removeCatalog, studentSubmissions, adminSubmissions, submit, review, download, sharedDownload, detailSubmission, categories, statuses };

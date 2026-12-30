@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict qBKd0M3DiQfIfyYMeQ1qwpW3XAhmSGrAFg0V9aHbrqGidwcjL4EEhWYN6bR4HMJ
+\restrict bLwxZI7Qk9zglu38JDkmjGCtJMIEvgrgXqStKKXDnldTyfPqxnd4pRwptGN8koM
 
 -- Dumped from database version 17.11
 -- Dumped by pg_dump version 17.11
@@ -29,6 +29,85 @@ CREATE FUNCTION public.cap_nhat_thoi_gian() RETURNS trigger
 BEGIN
     NEW.ngay_cap_nhat = CURRENT_TIMESTAMP;
     RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: reject_duplicate_company_name(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.reject_duplicate_company_name() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  normalized_name text;
+  normalized_tax text;
+BEGIN
+  normalized_name := lower(regexp_replace(btrim(NEW.ten_doanh_nghiep), '[[:space:]]+', ' ', 'g'));
+  normalized_tax := NULLIF(upper(replace(regexp_replace(btrim(COALESCE(NEW.ma_so_thue, '')), '[[:space:]]+', '', 'g'), '-', '')), '');
+
+  -- Serialize same-name writes so concurrent Admin requests cannot both pass
+  -- the check. Distinct, non-empty tax IDs are treated as separate entities.
+  PERFORM pg_advisory_xact_lock(hashtextextended('company-name:' || normalized_name, 0));
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.doanh_nghiep d
+    WHERE lower(regexp_replace(btrim(d.ten_doanh_nghiep), '[[:space:]]+', ' ', 'g')) = normalized_name
+      AND d.id IS DISTINCT FROM NEW.id
+      AND (
+        normalized_tax IS NULL
+        OR NULLIF(upper(replace(regexp_replace(btrim(COALESCE(d.ma_so_thue, '')), '[[:space:]]+', '', 'g'), '-', '')), '') IS NULL
+        OR upper(replace(regexp_replace(btrim(COALESCE(d.ma_so_thue, '')), '[[:space:]]+', '', 'g'), '-', '')) = normalized_tax
+      )
+  ) THEN
+    RAISE unique_violation USING
+      CONSTRAINT = 'uq_doanh_nghiep_ten_chuan_hoa',
+      MESSAGE = 'Doanh nghiệp này đã có trong hệ thống.';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: validate_registration_company_mentor(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.validate_registration_company_mentor() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  mentor_company_id bigint;
+  mentor_active boolean;
+  account_role text;
+  account_active boolean;
+BEGIN
+  IF NEW.can_bo_huong_dan_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT cb.doanh_nghiep_id,cb.dang_hoat_dong,nd.vai_tro,nd.dang_hoat_dong
+  INTO mentor_company_id,mentor_active,account_role,account_active
+  FROM public.can_bo_huong_dan cb
+  JOIN public.nguoi_dung nd ON nd.id=cb.nguoi_dung_id
+  WHERE cb.id=NEW.can_bo_huong_dan_id
+  FOR SHARE OF cb,nd;
+
+  IF NOT FOUND
+    OR NEW.doanh_nghiep_id IS NULL
+    OR mentor_company_id<>NEW.doanh_nghiep_id
+    OR mentor_active IS DISTINCT FROM true
+    OR account_role IS DISTINCT FROM 'MENTOR'
+    OR account_active IS DISTINCT FROM true
+  THEN
+    RAISE EXCEPTION 'The assigned Mentor must be an active Mentor account belonging to the registration company.'
+      USING ERRCODE='23514',CONSTRAINT='ck_dang_ky_active_company_mentor';
+  END IF;
+
+  RETURN NEW;
 END;
 $$;
 
@@ -91,7 +170,8 @@ CREATE TABLE public.can_bo_huong_dan (
     ngay_tao timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     ngay_cap_nhat timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     nguoi_dung_id bigint,
-    dang_hoat_dong boolean DEFAULT true NOT NULL
+    dang_hoat_dong boolean DEFAULT true NOT NULL,
+    la_mac_dinh boolean DEFAULT false NOT NULL
 );
 
 
@@ -643,6 +723,46 @@ ALTER SEQUENCE public.nguoi_dung_id_seq OWNED BY public.nguoi_dung.id;
 
 
 --
+-- Name: password_reset_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.password_reset_requests (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    email character varying(254) NOT NULL,
+    vai_tro character varying(20) NOT NULL,
+    trang_thai character varying(20) DEFAULT 'pending'::character varying NOT NULL,
+    ngay_yeu_cau timestamp with time zone DEFAULT now() NOT NULL,
+    ngay_xu_ly timestamp with time zone,
+    admin_id bigint,
+    ghi_chu text,
+    CONSTRAINT ck_password_reset_resolution CHECK (((((trang_thai)::text = 'pending'::text) AND (ngay_xu_ly IS NULL) AND (admin_id IS NULL)) OR (((trang_thai)::text = ANY ((ARRAY['resolved'::character varying, 'rejected'::character varying])::text[])) AND (ngay_xu_ly IS NOT NULL) AND (admin_id IS NOT NULL)))),
+    CONSTRAINT password_reset_requests_ghi_chu_check CHECK (((ghi_chu IS NULL) OR (char_length(ghi_chu) <= 1000))),
+    CONSTRAINT password_reset_requests_trang_thai_check CHECK (((trang_thai)::text = ANY ((ARRAY['pending'::character varying, 'resolved'::character varying, 'rejected'::character varying])::text[]))),
+    CONSTRAINT password_reset_requests_vai_tro_check CHECK (((vai_tro)::text = ANY ((ARRAY['SINH_VIEN'::character varying, 'GIANG_VIEN'::character varying, 'MENTOR'::character varying])::text[])))
+);
+
+
+--
+-- Name: password_reset_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.password_reset_requests_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: password_reset_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.password_reset_requests_id_seq OWNED BY public.password_reset_requests.id;
+
+
+--
 -- Name: phan_cong_giang_vien; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -768,7 +888,7 @@ CREATE TABLE public.thong_bao_admin_da_doc (
     loai character varying(40) NOT NULL,
     tham_chieu_id bigint NOT NULL,
     ngay_doc timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT thong_bao_admin_da_doc_loai_check CHECK (((loai)::text = ANY ((ARRAY['REGISTRATION_PENDING'::character varying, 'ASSIGNMENT_PENDING'::character varying, 'INTERNSHIP_PERIOD_CLOSING'::character varying])::text[])))
+    CONSTRAINT thong_bao_admin_da_doc_loai_check CHECK (((loai)::text = ANY ((ARRAY['REGISTRATION_PENDING'::character varying, 'ASSIGNMENT_PENDING'::character varying, 'INTERNSHIP_PERIOD_CLOSING'::character varying, 'PASSWORD_RESET_REQUEST'::character varying])::text[])))
 );
 
 
@@ -951,6 +1071,13 @@ ALTER TABLE ONLY public.nganh_hoc ALTER COLUMN id SET DEFAULT nextval('public.ng
 --
 
 ALTER TABLE ONLY public.nguoi_dung ALTER COLUMN id SET DEFAULT nextval('public.nguoi_dung_id_seq'::regclass);
+
+
+--
+-- Name: password_reset_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_requests ALTER COLUMN id SET DEFAULT nextval('public.password_reset_requests_id_seq'::regclass);
 
 
 --
@@ -1178,6 +1305,14 @@ ALTER TABLE ONLY public.nguoi_dung
 
 ALTER TABLE ONLY public.nguoi_dung
     ADD CONSTRAINT nguoi_dung_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: password_reset_requests password_reset_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_requests
+    ADD CONSTRAINT password_reset_requests_pkey PRIMARY KEY (id);
 
 
 --
@@ -1464,6 +1599,20 @@ CREATE INDEX ix_ho_so_tai_lieu_sinh_vien ON public.ho_so_tai_lieu_sinh_vien USIN
 
 
 --
+-- Name: ix_password_reset_status_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_password_reset_status_date ON public.password_reset_requests USING btree (trang_thai, ngay_yeu_cau DESC);
+
+
+--
+-- Name: ix_password_reset_user_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_password_reset_user_date ON public.password_reset_requests USING btree (user_id, ngay_yeu_cau DESC);
+
+
+--
 -- Name: ix_tai_lieu_cong_bo_loai; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1475,6 +1624,27 @@ CREATE INDEX ix_tai_lieu_cong_bo_loai ON public.tai_lieu_bieu_mau USING btree (c
 --
 
 CREATE INDEX ix_thong_bao_nguoi_dung_chua_doc ON public.thong_bao_nguoi_dung USING btree (nguoi_dung_id, ngay_tao DESC) WHERE (ngay_doc IS NULL);
+
+
+--
+-- Name: uq_can_bo_huong_dan_default_company; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_can_bo_huong_dan_default_company ON public.can_bo_huong_dan USING btree (doanh_nghiep_id) WHERE (la_mac_dinh = true);
+
+
+--
+-- Name: uq_can_bo_huong_dan_email_lower; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_can_bo_huong_dan_email_lower ON public.can_bo_huong_dan USING btree (lower(btrim((email)::text))) WHERE (NULLIF(btrim((COALESCE(email, ''::character varying))::text), ''::text) IS NOT NULL);
+
+
+--
+-- Name: uq_can_bo_huong_dan_id_company; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_can_bo_huong_dan_id_company ON public.can_bo_huong_dan USING btree (id, doanh_nghiep_id);
 
 
 --
@@ -1492,10 +1662,31 @@ CREATE UNIQUE INDEX uq_danh_gia_mentor_registration_mentor ON public.danh_gia_me
 
 
 --
+-- Name: uq_doanh_nghiep_ma_so_thue_normalized; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_doanh_nghiep_ma_so_thue_normalized ON public.doanh_nghiep USING btree (upper(replace(regexp_replace(btrim((COALESCE(ma_so_thue, ''::character varying))::text), '[[:space:]]+'::text, ''::text, 'g'::text), '-'::text, ''::text))) WHERE (NULLIF(btrim((COALESCE(ma_so_thue, ''::character varying))::text), ''::text) IS NOT NULL);
+
+
+--
+-- Name: uq_giang_vien_danh_muc_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_giang_vien_danh_muc_id ON public.giang_vien USING btree (danh_muc_giang_vien_id) WHERE (danh_muc_giang_vien_id IS NOT NULL);
+
+
+--
 -- Name: uq_nguoi_dung_email_lower; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX uq_nguoi_dung_email_lower ON public.nguoi_dung USING btree (lower((email)::text));
+
+
+--
+-- Name: uq_password_reset_pending_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_password_reset_pending_user ON public.password_reset_requests USING btree (user_id) WHERE ((trang_thai)::text = 'pending'::text);
 
 
 --
@@ -1562,6 +1753,13 @@ CREATE TRIGGER trg_nguoi_dung_cap_nhat BEFORE UPDATE ON public.nguoi_dung FOR EA
 
 
 --
+-- Name: doanh_nghiep trg_reject_duplicate_company_name; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_reject_duplicate_company_name BEFORE INSERT OR UPDATE OF ten_doanh_nghiep, ma_so_thue ON public.doanh_nghiep FOR EACH ROW EXECUTE FUNCTION public.reject_duplicate_company_name();
+
+
+--
 -- Name: sinh_vien trg_sinh_vien_cap_nhat; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1573,6 +1771,13 @@ CREATE TRIGGER trg_sinh_vien_cap_nhat BEFORE UPDATE ON public.sinh_vien FOR EACH
 --
 
 CREATE TRIGGER trg_tien_do_cap_nhat BEFORE UPDATE ON public.tien_do_thuc_tap FOR EACH ROW EXECUTE FUNCTION public.cap_nhat_thoi_gian();
+
+
+--
+-- Name: dang_ky_thuc_tap trg_validate_registration_company_mentor; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_validate_registration_company_mentor BEFORE INSERT OR UPDATE OF can_bo_huong_dan_id, doanh_nghiep_id ON public.dang_ky_thuc_tap FOR EACH ROW EXECUTE FUNCTION public.validate_registration_company_mentor();
 
 
 --
@@ -1661,6 +1866,14 @@ ALTER TABLE ONLY public.can_bo_huong_dan
 
 ALTER TABLE ONLY public.dang_ky_thuc_tap
     ADD CONSTRAINT fk_dang_ky_can_bo_doanh_nghiep FOREIGN KEY (can_bo_huong_dan_id, doanh_nghiep_id) REFERENCES public.can_bo_huong_dan(id, doanh_nghiep_id) ON DELETE RESTRICT;
+
+
+--
+-- Name: dang_ky_thuc_tap fk_dang_ky_can_bo_same_company; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dang_ky_thuc_tap
+    ADD CONSTRAINT fk_dang_ky_can_bo_same_company FOREIGN KEY (can_bo_huong_dan_id, doanh_nghiep_id) REFERENCES public.can_bo_huong_dan(id, doanh_nghiep_id);
 
 
 --
@@ -1808,6 +2021,22 @@ ALTER TABLE ONLY public.ma_mssv_nganh
 
 
 --
+-- Name: password_reset_requests password_reset_requests_admin_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_requests
+    ADD CONSTRAINT password_reset_requests_admin_id_fkey FOREIGN KEY (admin_id) REFERENCES public.nguoi_dung(id) ON DELETE SET NULL;
+
+
+--
+-- Name: password_reset_requests password_reset_requests_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_reset_requests
+    ADD CONSTRAINT password_reset_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.nguoi_dung(id);
+
+
+--
 -- Name: tai_lieu_bieu_mau tai_lieu_bieu_mau_dot_thuc_tap_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1851,5 +2080,5 @@ ALTER TABLE ONLY public.tien_do_thuc_tap
 -- PostgreSQL database dump complete
 --
 
-\unrestrict qBKd0M3DiQfIfyYMeQ1qwpW3XAhmSGrAFg0V9aHbrqGidwcjL4EEhWYN6bR4HMJ
+\unrestrict bLwxZI7Qk9zglu38JDkmjGCtJMIEvgrgXqStKKXDnldTyfPqxnd4pRwptGN8koM
 

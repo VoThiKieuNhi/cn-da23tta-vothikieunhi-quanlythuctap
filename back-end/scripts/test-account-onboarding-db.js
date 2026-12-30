@@ -12,7 +12,8 @@ const uniquePhone = () => `0${String(Math.floor(Math.random() * 1_000_000_000)).
 
 async function main() {
   const identity = (await pool.query("SELECT current_database() AS name,current_setting('server_encoding') AS encoding")).rows[0];
-  if (identity.name !== 'quan_ly_thuc_tap' || identity.encoding !== 'UTF8') fail('DB identity/encoding mismatch; integration test stopped.');
+  const isolatedQaDatabase = process.env.TEST_ACCOUNT_ONBOARDING_DB === '1' && /^htql_qa_\d+$/.test(identity.name);
+  if ((identity.name !== 'quan_ly_thuc_tap' && !isolatedQaDatabase) || identity.encoding !== 'UTF8') fail('DB identity/encoding mismatch; integration test stopped.');
   const admin = (await pool.query("SELECT id,email FROM nguoi_dung WHERE vai_tro='ADMIN' AND dang_hoat_dong=true ORDER BY id LIMIT 1")).rows[0];
   const studentRef = (await pool.query(`SELECT n.ten_nganh,l.ma_lop,l.khoa_nhap_hoc,m.prefix_mssv
     FROM nganh_hoc n JOIN lop_hoc l ON l.nganh_id=n.id AND l.dang_hoat_dong
@@ -61,7 +62,7 @@ async function main() {
 
     for (const [role,email,password] of [['SINH_VIEN',studentEmail,studentBirthPassword],['GIANG_VIEN',lecturerEmail,datePassword(lecturerDob)],['MENTOR',mentorEmail,'12345678']]) {
       const login=await call('POST','/api/auth/login',{email,password});
-      if(login.status!==200||login.body.user?.vaiTro!==role||Object.hasOwn(login.body.user||{},'mustChangePassword'))fail(`${role} login failed or returned an obsolete password-change flag: HTTP ${login.status}.`);
+      if(login.status!==200||login.body.user?.vaiTro!==role||login.body.user?.mustChangePassword===true)fail(`${role} login failed or remained blocked for a password change: HTTP ${login.status}.`);
       const immediatelyUsable=await call('GET','/api/onboarding-probe',null,login.body.token);
       if(immediatelyUsable.status!==200)fail(`${role} was blocked from using the application after login.`);
       const change=await call('PUT','/api/auth/change-password',{currentPassword:password,newPassword:changedPassword,confirmPassword:changedPassword},login.body.token);
@@ -70,13 +71,15 @@ async function main() {
       if(unlocked.status!==200)fail(`${role} session stayed locked after password change.`);
       const oldLogin=await call('POST','/api/auth/login',{email,password});
       const newLogin=await call('POST','/api/auth/login',{email,password:changedPassword});
-      if(oldLogin.status!==401||newLogin.status!==200||Object.hasOwn(newLogin.body.user||{},'mustChangePassword'))fail(`${role} voluntary password replacement verification failed.`);
+      if(oldLogin.status!==401||newLogin.status!==200||newLogin.body.user?.mustChangePassword===true)fail(`${role} voluntary password replacement verification failed.`);
       const stored=(await pool.query('SELECT mat_khau_hash,must_change_password FROM nguoi_dung WHERE lower(email)=lower($1)',[email])).rows[0];
       if(!stored||await bcrypt.compare(changedPassword,stored.mat_khau_hash)!==true||stored.must_change_password!==false)fail(`${role} bcrypt persistence verification failed.`);
       outcomes.push(`${role.toLowerCase()}:login-without-gate-voluntary-password-change`);
     }
-    if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
-      const adminLogin = await call('POST','/api/auth/admin/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});
+    const adminEmail = isolatedQaDatabase ? admin.email : process.env.ADMIN_EMAIL;
+    const adminPassword = isolatedQaDatabase ? process.env.TEST_ADMIN_PASSWORD : process.env.ADMIN_PASSWORD;
+    if (adminEmail && adminPassword) {
+      const adminLogin = await call('POST','/api/auth/admin/login',{email:adminEmail,password:adminPassword});
       if (adminLogin.status !== 200 || adminLogin.body.user?.vaiTro !== 'ADMIN') fail(`Admin login failed: HTTP ${adminLogin.status}.`);
       const adminProbe = await call('GET','/api/onboarding-probe',null,adminLogin.body.token);
       if (adminProbe.status !== 200) fail('Admin was blocked from application routes after login.');

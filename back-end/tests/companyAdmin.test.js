@@ -11,10 +11,18 @@ const db = {
 
     calls.push({sql,params});
     if(['BEGIN','COMMIT','ROLLBACK'].includes(sql)) return {rows:[]};
+    if(sql.startsWith('SELECT pg_advisory_xact_lock')) return {rows:[{}]};
+    if(sql.startsWith('SELECT id FROM doanh_nghiep WHERE upper(regexp_replace')) return {rows:mode==='duplicate-tax'?[{id:'7'}]:[]};
+    if(sql.startsWith('SELECT id FROM doanh_nghiep WHERE lower(regexp_replace')) return {rows:mode==='duplicate-company'?[{id:'7'}]:[]};
+    if(sql.startsWith('SELECT id FROM can_bo_huong_dan WHERE lower(btrim(email))')) return {rows:mode==='duplicate-supervisor'?[{id:'7'}]:[]};
+    if(sql.startsWith('SELECT id FROM nguoi_dung WHERE lower(email)')) return {rows:mode==='duplicate-supervisor-account'||mode==='existing-other-role'||mode==='existing-inactive'?[{id:'8'}]:[]};
     if(sql.startsWith('SELECT COUNT(*)::int AS total FROM doanh_nghiep')) return {rows:[{total:1}]};
     if(sql.startsWith('SELECT DISTINCT linh_vuc_hoat_dong')) return {rows:[]};
     if(sql.startsWith('SELECT dn.id, dn.ten_doanh_nghiep')) return {rows:[{id:'1',tenDoanhNghiep:'Company',email:'contact@example.test',soTaiKhoanHuongDan:1,soCanBoHuongDan:1}]};
     if(sql.startsWith('SELECT cb.id,cb.ho_ten')) return {rows:[{id:'2',hoTen:'Mentor Name',chucVu:'Supervisor',email:'mentor@example.test',emailDangNhap:'mentor@example.test',soDienThoai:'0912345678',dangHoatDong:true,nguoiDungId:'9',daCapTaiKhoan:true,taiKhoanHoatDong:true}]};
+    if(sql.startsWith('SELECT cb.id FROM can_bo_huong_dan cb')) return {rows:params.length===2?[{id:'2'}]:mode==='multiple-mentors'?[{id:'2'},{id:'3'}]:[{id:'2'}]};
+    if(sql.startsWith('UPDATE can_bo_huong_dan cb SET la_mac_dinh')) return {rows:[],rowCount:0};
+    if(sql.startsWith('UPDATE can_bo_huong_dan SET la_mac_dinh')) return {rows:[],rowCount:1};
     if(sql.startsWith('SELECT id FROM doanh_nghiep')) return {rows:mode==='missing'?[]:[{id:'1'}]};
     if(sql.startsWith('SELECT id,nguoi_dung_id AS')) return {rows:mode==='wrong-parent'?[]:[{id:'2',nguoiDungId:mode==='linked-supervisor'?'9':null}]};
     if(sql.startsWith('SELECT id,email,nguoi_dung_id AS')) return {rows:mode==='wrong-parent'?[]:[{id:'2',email:'sales@saigontechnology.com',nguoiDungId:null}]};
@@ -30,6 +38,7 @@ const db = {
       return {rows:mode==='wrong-parent'?[]:[{id:'2'}]};
     }
     if(sql.startsWith('INSERT INTO nguoi_dung')) return {rows:[{id:'8',vai_tro:'MENTOR',dang_hoat_dong:true}]};
+    if(sql.startsWith('INSERT INTO doanh_nghiep')&&mode==='duplicate-tax-race')throw Object.assign(new Error('private'),{code:'23505',constraint:'uq_doanh_nghiep_ma_so_thue_normalized'});
     if(sql.startsWith('INSERT') || sql.startsWith('UPDATE doanh_nghiep')) return {rows:[{id:'1'}]};
     if(sql.startsWith('DELETE')) {
       if(mode==='delete-failure' && sql.startsWith('DELETE FROM doanh_nghiep')) throw Object.assign(new Error('private'),{code:'23503'});
@@ -58,8 +67,8 @@ test('company authorization and data integrity',async t=>{
     }
     reset();assert.equal((await request('POST','/1/supervisors',{hoTen:'Test',soDienThoai:'028 3736 2323'})).status,400);
   });
-  await t.test('all nine endpoints require ADMIN',async()=>{
-    for(const [method,path] of [['GET',''],['POST',''],['GET','/1'],['PUT','/1'],['DELETE','/1'],['GET','/1/supervisors'],['POST','/1/supervisors'],['PUT','/1/supervisors/2'],['DELETE','/1/supervisors/2']])
+  await t.test('all ten endpoints require ADMIN',async()=>{
+    for(const [method,path] of [['GET',''],['POST',''],['GET','/1'],['PUT','/1'],['DELETE','/1'],['GET','/1/supervisors'],['POST','/1/supervisors'],['PUT','/1/supervisors/2'],['DELETE','/1/supervisors/2'],['PUT','/1/supervisors/2/default']])
       for(const [role,status] of [[null,401],['SINH_VIEN',403],['GIANG_VIEN',403]]) {reset();assert.equal((await request(method,path,undefined,role)).status,status);assert.equal(calls.length,0);}
   });
   await t.test('validation runs before SQL',async()=>{
@@ -77,9 +86,20 @@ test('company authorization and data integrity',async t=>{
     const mentorQuery=calls.find(c=>c.sql.startsWith('SELECT cb.id,cb.ho_ten'));assert.ok(mentorQuery);assert.match(mentorQuery.sql,/LEFT JOIN nguoi_dung nd/);assert.doesNotMatch(mentorQuery.sql,/mat_khau_hash|password_hash/);
     assert.equal(Object.keys(response.body.data.canBoHuongDan[0]).some(key=>/password|hash/i.test(key)),false);
   });
-  await t.test('company creation binds untrusted text',async()=>{
-    reset();const name="O'Reilly $1";assert.equal((await request('POST','',{tenDoanhNghiep:name,diaChi:'Address'})).status,201);assert.equal(calls[0].params[0],name);assert.ok(!calls[0].sql.includes(name));
+  await t.test('Admin can select an active Mentor account as company default',async()=>{
+    reset();const result=await request('PUT','/1/supervisors/2/default');assert.equal(result.status,200);assert.equal(calls.at(-1).sql,'COMMIT');assert.ok(calls.some(c=>c.sql.startsWith('UPDATE can_bo_huong_dan SET la_mac_dinh=false')));assert.ok(calls.some(c=>c.sql.startsWith('UPDATE can_bo_huong_dan SET la_mac_dinh=true')));
   });
+  await t.test('company creation binds untrusted text',async()=>{
+    reset();const name="O'Reilly $1";assert.equal((await request('POST','',{tenDoanhNghiep:name,diaChi:'Address'})).status,201);const insert=calls.find(c=>c.sql.startsWith('INSERT INTO doanh_nghiep'));assert.equal(insert.params[0],name);assert.ok(!insert.sql.includes(name));
+  });
+  await t.test('editing a company excludes itself from normalized name and tax duplicate checks',async()=>{reset();const r=await request('PUT','/1',{tenDoanhNghiep:'Company',diaChi:'Address',maSoThue:'1234567890'});assert.equal(r.status,200);const tax=calls.find(c=>c.sql.startsWith('SELECT id FROM doanh_nghiep WHERE upper(regexp_replace'));const name=calls.find(c=>c.sql.startsWith('SELECT id FROM doanh_nghiep WHERE lower(regexp_replace'));assert.deepEqual(tax.params,['1234567890','1']);assert.deepEqual(name.params,['company','1','1234567890']);});
+  await t.test('company name, tax and supervisor email duplicates return field-specific 409',async()=>{
+    for(const [state,field,message] of [['duplicate-tax','maSoThue','Mã số thuế đã tồn tại.'],['duplicate-company','tenDoanhNghiep','Doanh nghiệp này đã có trong hệ thống.']]){
+      reset(state);const r=await request('POST','',{tenDoanhNghiep:'Company',diaChi:'Address',maSoThue:'1234567890'});assert.equal(r.status,409);assert.equal(r.body.field,field);assert.equal(r.body.message,message);assert.equal(calls.at(-1).sql,'ROLLBACK');assert.ok(!calls.some(c=>c.sql.startsWith('INSERT INTO doanh_nghiep')));
+    }
+    reset('duplicate-supervisor');const r=await request('POST','/1/supervisors',{hoTen:'Test',email:'same@example.test'});assert.equal(r.status,409);assert.equal(r.body.field,'email');assert.equal(calls.at(-1).sql,'ROLLBACK');assert.ok(!calls.some(c=>c.sql.startsWith('INSERT')));
+  });
+  await t.test('database tax unique-index race returns 409 without a partial company',async()=>{reset('duplicate-tax-race');const r=await request('POST','',{tenDoanhNghiep:'Company',diaChi:'Address',maSoThue:'1234567890'});assert.equal(r.status,409);assert.equal(r.body.field,'maSoThue');assert.equal(r.body.message,'Mã số thuế đã tồn tại.');assert.equal(calls.at(-1).sql,'ROLLBACK');});
   await t.test('missing company prevents supervisor creation',async()=>{reset('missing');assert.equal((await request('POST','/1/supervisors',{hoTen:'Test'})).status,404);assert.equal(calls.at(-1).sql,'ROLLBACK');assert.ok(!calls.some(c=>c.sql.startsWith('INSERT')));});
   for(const method of ['PUT','DELETE']) await t.test(method+' cannot access another company supervisor',async()=>{reset('wrong-parent');assert.equal((await request(method,'/1/supervisors/2',{hoTen:'Test'})).status,404);assert.equal(calls.at(-1).sql,'ROLLBACK');assert.ok(!calls.some(c=>c.sql.startsWith('DELETE')));});
   await t.test('supervisor creation commits and releases connection',async()=>{reset();assert.equal((await request('POST','/1/supervisors',{hoTen:'Test'})).status,201);assert.equal(calls.at(-1).sql,'COMMIT');assert.equal(released,true);assert.equal(calls.find(c=>c.sql.startsWith('INSERT')).params.at(-1),'1');});
@@ -89,6 +109,7 @@ test('company authorization and data integrity',async t=>{
     const insert=calls.find(c=>c.sql.startsWith('INSERT INTO nguoi_dung'));
     assert.equal(insert.params[0],'sales@saigontechnology.com');assert.ok(await bcrypt.compare('12345678',insert.params[1]));assert.match(insert.sql,/must_change_password/);assert.match(insert.sql,/false/);
     assert.ok(calls.some(c=>c.sql.startsWith('UPDATE can_bo_huong_dan SET nguoi_dung_id')));
+    assert.ok(calls.some(c=>c.sql.startsWith('UPDATE can_bo_huong_dan SET la_mac_dinh=true')));
   });
   await t.test('updating a linked supervisor email also updates the Mentor login email transactionally',async()=>{
     reset('linked-supervisor');const response=await request('PUT','/1/supervisors/2',{hoTen:'Mentor Name',email:'mentor@gmail.com'});

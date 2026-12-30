@@ -3,6 +3,7 @@ import { StudentHeader } from '../../components/StudentWorkspace'
 import { downloadPrivateDocument, getDocumentSubmissions, getDocuments, submitDocument } from '../../services/documentService'
 import { getMyRegistration } from '../../services/studentInternshipService'
 import Icon from '../../components/ui/Icon'
+import { documentLabels } from '../../utils/statusLabels'
 
 const typeLabels = {
   PHIEU_DANG_KY: 'Phiếu đăng ký thực tập',
@@ -19,7 +20,6 @@ const typeLabels = {
   XAC_NHAN_HOAN_THANH: 'Xác nhận hoàn thành thực tập',
   KHAC: 'Tài liệu khác',
 }
-const statusLabels = { DA_NOP: 'Đã nộp', CHO_KIEM_TRA: 'Chờ duyệt', DA_DUYET: 'Đã duyệt', CAN_BO_SUNG: 'Cần bổ sung', TU_CHOI: 'Từ chối' }
 
 function fileSize(bytes) {
   const size = Number(bytes)
@@ -155,7 +155,7 @@ export default function StudentDocuments() {
       </section>
 
       <section className="admin-panel"><h2 className="h5">Hồ sơ đã nộp</h2><div className="table-responsive"><table className="table align-middle"><thead><tr><th>Loại tài liệu</th><th>Đợt</th><th>Tệp</th><th>Ngày nộp</th><th>Trạng thái</th><th>Nhận xét</th><th /></tr></thead><tbody>
-        {state.submissions.length ? state.submissions.map(item => <tr key={item.id}><td>{typeLabels[item.loaiTaiLieu] || item.loaiTaiLieu}</td><td>{item.hocKy} · {item.namHoc}</td><td>{item.tenFile}</td><td>{item.ngayNop ? new Date(item.ngayNop).toLocaleDateString('vi-VN') : '—'}</td><td><span className={`badge ${item.trangThai === 'DA_DUYET' ? 'text-bg-success' : item.trangThai === 'CAN_BO_SUNG' || item.trangThai === 'TU_CHOI' ? 'text-bg-warning' : 'text-bg-secondary'}`}>{statusLabels[item.trangThai] || item.trangThai}</span></td><td>{item.nhanXet || '—'}</td><td><button type="button" className="btn btn-sm btn-outline-primary" onClick={() => downloadPrivateDocument('submission', item.id, item.tenFile)}>Tải</button></td></tr>) : <tr><td colSpan="7" className="text-center text-secondary">Chưa có hồ sơ đã nộp.</td></tr>}
+        {state.submissions.length ? state.submissions.map(item => <tr key={item.id}><td>{typeLabels[item.loaiTaiLieu] || item.loaiTaiLieu}</td><td>{item.hocKy} · {item.namHoc}</td><td>{item.tenFile}</td><td className="date-cell">{item.ngayNop ? new Date(item.ngayNop).toLocaleDateString('vi-VN') : '—'}</td><td className="status-cell"><span className={`badge ${item.trangThai === 'DA_DUYET' ? 'text-bg-success' : item.trangThai === 'CAN_BO_SUNG' || item.trangThai === 'TU_CHOI' ? 'text-bg-warning' : 'text-bg-secondary'}`}>{documentLabels[item.trangThai] || 'Chưa xác định'}</span></td><td>{item.nhanXet || '—'}</td><td className="actions-cell"><button type="button" className="btn btn-sm btn-outline-primary" onClick={() => downloadPrivateDocument('submission', item.id, item.tenFile)}>Tải</button></td></tr>) : <tr><td colSpan="7" className="text-center text-secondary">Chưa có hồ sơ đã nộp.</td></tr>}
       </tbody></table></div></section>
     </>}
   </>

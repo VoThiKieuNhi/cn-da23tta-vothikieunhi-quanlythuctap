@@ -56,7 +56,7 @@ export default function AdminPasswordResetRequests() {
     { key: 'email', header: 'Email' },
     { key: 'vaiTro', header: 'Vai trò', render: row => roleNames[row.vaiTro] || row.vaiTro },
     { key: 'ngayYeuCau', header: 'Thời gian yêu cầu', render: row => formatDate(row.ngayYeuCau) },
-    { key: 'trangThai', header: 'Trạng thái', render: row => <Badge tone={{ pending: 'warning', resolved: 'success', rejected: 'danger' }[row.trangThai] || 'neutral'}>{statusNames[row.trangThai] || row.trangThai}</Badge> },
+    { key: 'trangThai', header: 'Trạng thái', render: row => <Badge tone={{ pending: 'warning', resolved: 'success', rejected: 'danger' }[row.trangThai] || 'neutral'}>{statusNames[row.trangThai] || 'Chưa xác định'}</Badge> },
     { key: 'actions', header: 'Thao tác', render: row => <Button variant="soft" size="sm" icon="eye" onClick={() => openDetail(row)}>Chi tiết</Button> },
   ]
 
@@ -77,7 +77,7 @@ export default function AdminPasswordResetRequests() {
       {selected.trangThai !== 'pending' && <Button onClick={() => { setSelected(null); setTemporaryPassword('') }}>Đóng</Button>}
     </>}>
       {selected.loading ? <p role="status">Đang tải chi tiết…</p> : <>
-        <dl className="admin-reset-detail"><div><dt>Họ và tên</dt><dd>{selected.hoTen || '—'}</dd></div><div><dt>Email tài khoản</dt><dd>{selected.email}</dd></div><div><dt>Vai trò</dt><dd>{roleNames[selected.vaiTro] || selected.vaiTro}</dd></div><div><dt>Thời gian gửi</dt><dd>{formatDate(selected.ngayYeuCau)}</dd></div><div><dt>Trạng thái</dt><dd>{statusNames[selected.trangThai] || selected.trangThai}</dd></div><div><dt>Thời gian xử lý</dt><dd>{formatDate(selected.ngayXuLy)}</dd></div><div><dt>Người xử lý</dt><dd>{selected.nguoiXuLy || '—'}</dd></div><div><dt>Ghi chú</dt><dd>{selected.ghiChu || '—'}</dd></div></dl>
+        <dl className="admin-reset-detail"><div><dt>Họ và tên</dt><dd>{selected.hoTen || '—'}</dd></div><div><dt>Email tài khoản</dt><dd>{selected.email}</dd></div><div><dt>Vai trò</dt><dd>{roleNames[selected.vaiTro] || 'Không xác định'}</dd></div><div><dt>Thời gian gửi</dt><dd>{formatDate(selected.ngayYeuCau)}</dd></div><div><dt>Trạng thái</dt><dd>{statusNames[selected.trangThai] || 'Chưa xác định'}</dd></div><div><dt>Thời gian xử lý</dt><dd>{formatDate(selected.ngayXuLy)}</dd></div><div><dt>Người xử lý</dt><dd>{selected.nguoiXuLy || '—'}</dd></div><div><dt>Ghi chú</dt><dd>{selected.ghiChu || '—'}</dd></div></dl>
         {temporaryPassword && <div className="admin-reset-secret" role="status"><strong>Mật khẩu tạm thời — chỉ hiển thị lần này</strong><code>{temporaryPassword}</code><Button variant="secondary" size="sm" icon="copy" onClick={copyTemporaryPassword}>Sao chép</Button><p>Hãy cung cấp mật khẩu này cho người dùng ngay. Đóng hộp thoại hoặc tải lại trang sẽ không thể xem lại.</p></div>}
       </>}
     </Modal>}

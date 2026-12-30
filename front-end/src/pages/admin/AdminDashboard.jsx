@@ -50,16 +50,16 @@ export default function AdminDashboard() {
           </StatGrid>
 
           <div className="dash-grid dash-grid-main">
-            <Panel title="Tình hình đăng ký" subtitle="Số lượng theo từng trạng thái" icon="clipboard-check" to="/admin/registrations">
+            <Panel title="Tình hình đăng ký" icon="clipboard-check" to="/admin/registrations">
               <div className="status-trio">
                 {[['dangKyChoDuyet', 'Chờ duyệt', 'clock', 'orange'], ['dangThucTap', 'Đang thực tập', 'briefcase', 'blue'], ['hoanThanh', 'Hoàn thành', 'check-circle', 'green']].map(([key, label, icon, tone]) => <div key={key} className="status-tile"><span className={`ui-stat-icon tone-${tone}`}><Icon name={icon} size={20} /></span><strong>{number(data.tongQuan[key])}</strong><span>{label}</span></div>)}
               </div>
               {data.trangThaiDangKy.some(x => x.soLuong > 0) ? <div className="donut-row">
-                <div className="chart-box chart-donut is-centered"><Doughnut aria-label="Trạng thái đăng ký thực tập" role="img" data={{ labels: data.trangThaiDangKy.map(x => statuses[x.trangThai]?.[0] || x.trangThai || 'Chưa cập nhật'), datasets: [{ data: data.trangThaiDangKy.map(x => x.soLuong), backgroundColor: data.trangThaiDangKy.map(x => statuses[x.trangThai]?.[1] || '#9ba7ba'), borderWidth: 3, borderColor: '#fff', hoverOffset: 6, borderRadius: 5 }] }} options={{ responsive: true, maintainAspectRatio: false, cutout: '70%', animation: { duration: 1100, easing: 'easeOutQuart' }, plugins: { legend: { display: false } } }} /><div className="donut-center"><strong>{number(data.trangThaiDangKy.reduce((sum, x) => sum + Number(x.soLuong || 0), 0))}</strong><span>đăng ký</span></div></div>
-                <ul className="legend">{data.trangThaiDangKy.map(x => <li key={x.trangThai ?? 'unknown'}><i style={{ backgroundColor: statuses[x.trangThai]?.[1] || '#9ba7ba' }} /><span>{statuses[x.trangThai]?.[0] || x.trangThai || 'Chưa cập nhật'}</span><strong>{number(x.soLuong)}</strong></li>)}</ul>
+                <div className="chart-box chart-donut is-centered"><Doughnut aria-label="Trạng thái đăng ký thực tập" role="img" data={{ labels: data.trangThaiDangKy.map(x => statuses[x.trangThai]?.[0] || 'Chưa xác định'), datasets: [{ data: data.trangThaiDangKy.map(x => x.soLuong), backgroundColor: data.trangThaiDangKy.map(x => statuses[x.trangThai]?.[1] || '#9ba7ba'), borderWidth: 3, borderColor: '#fff', hoverOffset: 6, borderRadius: 5 }] }} options={{ responsive: true, maintainAspectRatio: false, cutout: '70%', animation: { duration: 1100, easing: 'easeOutQuart' }, plugins: { legend: { display: false } } }} /><div className="donut-center"><strong>{number(data.trangThaiDangKy.reduce((sum, x) => sum + Number(x.soLuong || 0), 0))}</strong><span>đăng ký</span></div></div>
+                <ul className="legend">{data.trangThaiDangKy.map(x => <li key={x.trangThai ?? 'unknown'}><i style={{ backgroundColor: statuses[x.trangThai]?.[1] || '#9ba7ba' }} /><span>{statuses[x.trangThai]?.[0] || 'Chưa xác định'}</span><strong>{number(x.soLuong)}</strong></li>)}</ul>
               </div> : <EmptyState compact icon="chart-pie" title="Chưa có đăng ký thực tập" description="Biểu đồ sẽ hiển thị khi sinh viên bắt đầu đăng ký." />}
             </Panel>
-            <Panel title="Sinh viên theo ngành" subtitle="Phân bố theo ngành học" icon="bar-chart">
+            <Panel title="Sinh viên theo ngành" icon="bar-chart">
               {data.sinhVienTheoNganh.length ? <div className="chart-scroll"><div className="chart-box" style={{ height: Math.max(260, data.sinhVienTheoNganh.length * 36) }}>
                 <Bar aria-label="Số lượng sinh viên theo ngành" role="img" data={{ labels: data.sinhVienTheoNganh.map(x => x.nganh), datasets: [{ label: 'Sinh viên', data: data.sinhVienTheoNganh.map(x => x.soLuong), backgroundColor: ctx => { const { ctx: c, chartArea } = ctx.chart; if (!chartArea) return '#2563EB'; const g = c.createLinearGradient(chartArea.left, 0, chartArea.right, 0); g.addColorStop(0, '#7FB0FF'); g.addColorStop(1, '#1D4ED8'); return g }, borderRadius: 6, maxBarThickness: 22 }] }}
                   options={{ responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#EEF2F8' }, border: { display: false } }, y: { grid: { display: false }, border: { display: false } } } }} />
@@ -81,7 +81,7 @@ export default function AdminDashboard() {
             <Panel title="Tác vụ nhanh" icon="sparkles"><QuickLinks items={quick} /></Panel>
           </div>
 
-          <Panel title="Đăng ký chờ duyệt" subtitle="Tối đa 5 đăng ký mới nhất" icon="clock" to="/admin/registrations" flush>
+          <Panel title="Đăng ký chờ duyệt" icon="clock" to="/admin/registrations" flush>
             <DataTable rows={data.dangKyChoDuyet} caption="Đăng ký thực tập chờ duyệt"
               empty={<EmptyState compact icon="check-circle" title="Không có đăng ký chờ duyệt" description="Mọi đăng ký hiện đã được xử lý." />}
               columns={[

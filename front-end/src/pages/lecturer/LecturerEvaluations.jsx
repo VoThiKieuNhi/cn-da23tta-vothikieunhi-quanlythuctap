@@ -81,7 +81,7 @@ export default function LecturerEvaluations({ readOnly = false }) {
     {notice && <div className="alert alert-success" role="status">{notice}</div>}{error && <div className="alert alert-danger" role="alert">{error}</div>}
     <LecturerFilters search={search} onSearch={value => { setSearch(value); setPage(1) }} status={status} onStatus={value => { setStatus(value); setPage(1) }} statuses={statuses} period={period} onPeriod={value => { setPeriod(value); setPage(1) }} rows={all} onSubmit={reload} placeholder="Tìm kiếm MSSV, họ tên..." />
     <section className="lec-table-card"><LecturerBoundary state={state} retry={reload} empty={!rows.length && (all.length ? 'Không có sinh viên phù hợp bộ lọc.' : 'Chưa có sinh viên được phân công.') }>
-      <div className="table-responsive"><table className="table align-middle"><thead><tr>{['MSSV', 'Sinh viên', 'Doanh nghiệp', 'Đợt thực tập', 'Báo cáo cuối kỳ', 'Đánh giá doanh nghiệp', 'Đánh giá giảng viên', 'Thao tác'].map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{rows.slice((current - 1) * 10, current * 10).map(row => {
+      <div className="table-responsive"><table className="table align-middle lecturer-evaluations-table"><thead><tr>{['MSSV', 'Sinh viên', 'Doanh nghiệp', 'Đợt thực tập', 'Báo cáo cuối kỳ', 'Đánh giá doanh nghiệp', 'Đánh giá giảng viên', 'Thao tác'].map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{rows.slice((current - 1) * 10, current * 10).map(row => {
         const mentor = companyAssessment(row.registrationId)
         const actionLabel = row.evaluation ? (!readOnly && !row.evaluation.congBo ? 'Chỉnh sửa' : 'Xem đánh giá') : row.canEvaluate && !readOnly ? 'Chấm điểm' : 'Chưa đủ điều kiện'
         return <tr key={row.registrationId}>

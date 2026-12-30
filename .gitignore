@@ -41,3 +41,4 @@ temp/
 /_backups/
 /back-end/backups/
 /HTQL_ThucTap_*.zip
+/back-end/database_backup.sql

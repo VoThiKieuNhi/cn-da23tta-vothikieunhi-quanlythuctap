@@ -47,6 +47,13 @@ const sources = {
     FROM dang_ky_thuc_tap dk JOIN sinh_vien sv ON sv.id=dk.sinh_vien_id
     WHERE sv.nguoi_dung_id=$1 AND dk.trang_thai_kiem_duyet IN ('CAN_BO_SUNG','TU_CHOI','DA_DUYET')
     UNION ALL
+    SELECT 'MENTOR_ASSIGNED','mentor-assigned:' || dk.id::text || ':' || cb.id::text,
+      'Doanh nghiệp đã phân công cán bộ hướng dẫn',cb.ho_ten || ' được liên kết làm cán bộ hướng dẫn tại doanh nghiệp của bạn.',
+      '/student/internship-registration',dk.ngay_cap_nhat AT TIME ZONE 'Asia/Ho_Chi_Minh',NULL,NULL
+    FROM dang_ky_thuc_tap dk JOIN sinh_vien sv ON sv.id=dk.sinh_vien_id
+      JOIN can_bo_huong_dan cb ON cb.id=dk.can_bo_huong_dan_id
+    WHERE sv.nguoi_dung_id=$1 AND dk.trang_thai IN ('DA_DUYET','DANG_THUC_TAP','HOAN_THANH')
+    UNION ALL
     SELECT 'LECTURER_FEEDBACK','progress:' || td.id::text || ':' || td.ngay_cap_nhat::text,
       'Giảng viên nhận xét tiến độ tuần ' || td.so_tuan::text,td.nhan_xet_giang_vien,
       '/student/progress',td.ngay_cap_nhat AT TIME ZONE 'Asia/Ho_Chi_Minh',NULL,NULL

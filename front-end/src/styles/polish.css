@@ -148,12 +148,58 @@ a.feed-item:hover { transform: translateX(3px); }
 .ui-page-actions .ui-btn-primary, .ui-btn-soft { --x: 0; }
 
 /* Dải tiêu đề trang (áp dụng cho mọi kiểu tiêu đề trang cũ và mới) */
-.ui-page-header, .student-page-heading, .lec-heading, .admin-heading, .student-profile-page .profile-heading { position: relative; overflow: hidden; isolation: isolate; align-items: center; padding: 1.35rem 1.7rem 1.35rem 2rem; margin-bottom: 1.5rem; border: 1px solid var(--c-border); border-radius: var(--r-xl); background: radial-gradient(420px 180px at 100% 0%, rgba(var(--accent-rgb), .16), transparent 70%), linear-gradient(135deg, #FFFFFF 0%, #F3F8FF 100%); box-shadow: var(--shadow-xs); }
+.ui-page-header, .student-page-heading, .lec-heading, .admin-heading, .student-profile-page .profile-heading { position: relative; overflow: hidden; isolation: isolate; align-items: center; padding: 1rem 1.7rem 1rem 2rem; margin-bottom: 1.5rem; border: 1px solid var(--c-border); border-radius: var(--r-xl); background: radial-gradient(420px 180px at 100% 0%, rgba(var(--accent-rgb), .16), transparent 70%), linear-gradient(135deg, #FFFFFF 0%, #F3F8FF 100%); box-shadow: var(--shadow-xs); }
 .ui-page-header::before, .student-page-heading::before, .lec-heading::before, .admin-heading::before, .student-profile-page .profile-heading::before { content: ''; position: absolute; left: 0; top: 18%; bottom: 18%; width: 5px; border-radius: 0 5px 5px 0; background: linear-gradient(180deg, var(--c-gold), var(--accent)); }
 .ui-page-header::after, .student-page-heading::after, .lec-heading::after, .admin-heading::after, .student-profile-page .profile-heading::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: repeating-radial-gradient(circle at 100% 140%, transparent 0 30px, rgba(var(--accent-rgb), .07) 30px 31px); }
 .ui-page-header h1, .student-page-heading h1, .lec-heading h1, .admin-heading h1, .student-profile-page .profile-heading h1 { padding-bottom: 0; font-size: 1.6rem; letter-spacing: -.02em; }
+.ui-page-header h1, .student-page-heading h1, .lec-heading h1, .admin-heading h1, .student-profile-page .profile-heading h1 { margin-bottom: 0; }
 .ui-page-header h1::after, .student-page-heading h1::after, .lec-heading h1::after, .admin-heading h1::after { display: none; }
-.ui-page-header p, .student-page-heading p, .lec-heading p, .admin-heading p { margin-top: .3rem; }
+.ui-page-header > div > p, .student-page-heading > div > p, .lec-heading > div > p, .admin-heading > div > p, .student-profile-page .profile-heading > div > p { display: none; }
+
+/* Keep wide data tables readable on laptops and scrollable on narrow screens. */
+.table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-responsive > table { min-width: 760px; }
+.table-responsive > table > thead > tr > th { white-space: nowrap; }
+.table-responsive > table.student-table { min-width: 820px; }
+.ui-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ui-table { min-width: 760px; }
+.mssv-cell, .identifier-cell { min-width: 112px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.date-cell { min-width: 142px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.status-cell { min-width: 118px; white-space: nowrap; }
+.actions-cell { min-width: 132px; white-space: nowrap; }
+.name-cell { min-width: 145px; max-width: 230px; overflow-wrap: anywhere; }
+.email-cell { min-width: 205px; max-width: 290px; overflow-wrap: anywhere; }
+.lecturer-code-cell { min-width: 112px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lecturer-name-cell { min-width: 150px; max-width: 230px; overflow-wrap: anywhere; }
+.lecturer-email-cell { min-width: 205px; max-width: 290px; overflow-wrap: anywhere; }
+.admin-company-table th:nth-child(5), .admin-company-table td:nth-child(5) { min-width: 210px; overflow-wrap: anywhere; }
+.admin-company-table th:nth-child(7), .admin-company-table td:nth-child(7), .admin-company-table th:nth-child(9), .admin-company-table td:nth-child(9) { white-space: nowrap; }
+.admin-company-table th:last-child, .admin-company-table td:last-child { min-width: 160px; white-space: nowrap; }
+.admin-period-table th:nth-child(5), .admin-period-table td:nth-child(5), .admin-period-table th:nth-child(6), .admin-period-table td:nth-child(6) { min-width: 168px; white-space: nowrap; }
+.admin-period-table th:nth-child(8), .admin-period-table td:nth-child(8), .admin-period-table th:last-child, .admin-period-table td:last-child { white-space: nowrap; }
+.admin-evaluation-table th:nth-child(2), .admin-evaluation-table td:nth-child(2) { min-width: 150px; }
+.admin-evaluation-table th:nth-child(6), .admin-evaluation-table td:nth-child(6) { white-space: nowrap; }
+.admin-evaluation-table th:nth-child(7), .admin-evaluation-table td:nth-child(7), .admin-evaluation-table th:last-child, .admin-evaluation-table td:last-child { white-space: nowrap; }
+.admin-assignments-table { min-width: 980px; }
+.admin-assignments-table th:first-child, .admin-assignments-table td:first-child { min-width: 112px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.admin-assignments-table th:nth-child(2), .admin-assignments-table td:nth-child(2) { min-width: 150px; max-width: 230px; }
+.admin-assignments-table th:nth-child(6), .admin-assignments-table td:nth-child(6), .admin-assignments-table th:nth-child(7), .admin-assignments-table td:nth-child(7), .admin-assignments-table th:last-child, .admin-assignments-table td:last-child { white-space: nowrap; }
+.lecturer-students-table { min-width: 900px; }
+.lecturer-students-table th:first-child, .lecturer-students-table td:first-child,
+.lecturer-reports-table th:first-child, .lecturer-reports-table td:first-child { min-width: 112px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lecturer-students-table th:nth-child(2), .lecturer-students-table td:nth-child(2),
+.lecturer-reports-table th:nth-child(2), .lecturer-reports-table td:nth-child(2) { min-width: 150px; max-width: 230px; }
+.lecturer-students-table th:nth-child(6), .lecturer-students-table td:nth-child(6), .lecturer-students-table th:last-child, .lecturer-students-table td:last-child { white-space: nowrap; }
+.lecturer-reports-table { min-width: 980px; }
+.lecturer-reports-table th:nth-child(5), .lecturer-reports-table td:nth-child(5), .lecturer-reports-table th:nth-child(7), .lecturer-reports-table td:nth-child(7), .lecturer-reports-table th:last-child, .lecturer-reports-table td:last-child { white-space: nowrap; }
+.lecturer-evaluations-table { min-width: 980px; }
+.lecturer-evaluations-table th:first-child, .lecturer-evaluations-table td:first-child,
+.admin-evaluation-table td:nth-child(2) small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lecturer-evaluations-table th:first-child, .lecturer-evaluations-table td:first-child { min-width: 112px; }
+.lecturer-evaluations-table th:nth-child(2), .lecturer-evaluations-table td:nth-child(2) { min-width: 150px; max-width: 230px; }
+.lecturer-evaluations-table th:last-child, .lecturer-evaluations-table td:last-child { white-space: nowrap; }
+.admin-report-table { min-width: 860px; }
+.admin-report-table th, .admin-report-table td { vertical-align: middle; }
 
 /* Khối bảng/danh sách: vạch màu trên đầu, hàng xen kẽ, rê chuột có màu vai trò */
 .student-list-panel, .lec-table-card, .admin-panel.student-list-panel { border-top: 3px solid var(--accent); }
@@ -182,7 +228,7 @@ a.feed-item:hover { transform: translateX(3px); }
 .admin-panel, .sw-card, .registration-panel { border-radius: var(--r-xl); }
 .alert { border-radius: var(--r-lg); border-left-width: 4px; }
 
-@media (max-width: 575px) { .ui-page-header, .student-page-heading, .lec-heading, .admin-heading { padding: 1.1rem 1.1rem 1.1rem 1.4rem; } }
+@media (max-width: 575px) { .ui-page-header, .student-page-heading, .lec-heading, .admin-heading, .student-profile-page .profile-heading { padding: .85rem 1.1rem .85rem 1.4rem; } }
 
 /* ===== Đợt nâng cấp 4: dấu ấn riêng — sidebar nổi, thẻ màu đặc, chữ serif, khung vòm ===== */
 :root { --font-display: 'Be Vietnam Pro', 'Segoe UI', system-ui, Arial, sans-serif; }

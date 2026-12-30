@@ -6,15 +6,14 @@ React/Vite, Bootstrap 5, Inter/Poppins; Express, PostgreSQL 17, JWT, bcryptjs, M
 
 - Node.js 22.12+; đã kiểm tra bằng Node 24. PostgreSQL 17.
 - Database hiện tại: `quan_ly_thuc_tap`. Không tạo lại database đang có.
-- Repository có `back-end/database_backup.sql`: snapshot PostgreSQL đầy đủ, đã khử danh tính và thông tin liên hệ cá nhân, dành cho môi trường demo. Các tài khoản trong snapshot dùng mật khẩu demo chung được ghi bên dưới; không dùng snapshot này làm dữ liệu production.
-- Cài PostgreSQL 17, tạo database trống `quan_ly_thuc_tap` (chỉ tạo khi chưa tồn tại), rồi khôi phục snapshot từ thư mục gốc:
+- `back-end/database_backup.sql` là snapshot dữ liệu cục bộ và không được phân phối trong repository. Không dùng snapshot này trên production hoặc đưa dữ liệu/tài khoản bên trong lên GitHub nếu chưa rà soát và khử danh tính.
+- Cài PostgreSQL 17, tạo database trống `quan_ly_thuc_tap` (chỉ tạo khi chưa tồn tại), rồi khôi phục schema-only snapshot từ thư mục gốc:
   ```powershell
   createdb -U postgres quan_ly_thuc_tap
-  psql -U postgres -d quan_ly_thuc_tap -v ON_ERROR_STOP=1 -f back-end/database_backup.sql
+  psql -U postgres -d quan_ly_thuc_tap -v ON_ERROR_STOP=1 -f back-end/schema.cloud.sql
   ```
-  Có thể dùng pgAdmin: chọn database trống, mở Query Tool, nạp `back-end/database_backup.sql` và chạy. Snapshot đã có schema cùng dữ liệu mẫu; không chạy lại seed hoặc migration trên database vừa restore.
-  Snapshot chỉ chứa metadata file minh họa, không đóng gói tệp tải lên riêng. Dùng `npm.cmd run seed:reference-forms` sau khi cấu hình backend nếu cần tạo lại 11 file biểu mẫu demo; báo cáo/đính kèm minh họa cần được tải lên lại để thử tải xuống.
-- `back-end/schema.cloud.sql` là schema-only snapshot, không chứa dữ liệu và không thay cho snapshot demo đầy đủ. Có 22 migration tăng dần trong `back-end/migrations`; hãy sao lưu database trước khi áp dụng migration lên database đang sử dụng và kiểm tra trạng thái hiện tại trước khi chạy. Migration 006 kiểm tra ràng buộc theo dữ liệu lịch sử, cần rà soát trước khi chạy.
+  Có thể dùng pgAdmin: chọn database trống, mở Query Tool, nạp `back-end/schema.cloud.sql` và chạy. File này chỉ khôi phục cấu trúc, không chứa tài khoản, dữ liệu nghiệp vụ hoặc file tải lên. Với database trống cần dữ liệu minh họa, chỉ chạy quy trình seed trên database thử nghiệm riêng theo `README_DEMO.md` và `back-end/seeds/INTEGRATION.md`.
+- Thư mục `back-end/migrations` có 25 file được đánh số đến `025`. Migration `006_proposed_audit_constraints.sql` là đề xuất cần rà soát riêng, không tự chạy cùng các migration đã áp dụng. Hãy sao lưu và kiểm tra trạng thái database trước khi áp dụng migration lên database đang dùng. Migration `024_default_company_mentor.sql` hỗ trợ tự liên kết cán bộ mặc định của doanh nghiệp khi Admin duyệt đăng ký; doanh nghiệp có nhiều tài khoản hoạt động cần Admin chọn cán bộ mặc định trong trang quản lý doanh nghiệp. Migration `025_mentor_company_integrity.sql` thêm khóa ngoại ghép và trigger để bảo đảm cán bộ được liên kết thuộc đúng doanh nghiệp và là tài khoản Mentor đang hoạt động. `schema.cloud.sql` là schema hiện tại để dựng database mới.
 
 ## Cấu hình
 
@@ -48,16 +47,7 @@ Trong `back-end`, `npm.cmd run import-tvu-reference` import danh mục xác minh
 
 Đặt `ADMIN_EMAIL` miền `@tvu.edu.vn`, `ADMIN_PASSWORD` ít nhất 8 ký tự trong `.env` riêng; chạy `npm.cmd run tao-admin`. Không sửa tài khoản đã tồn tại. Chỉ khi chủ động cần reset mật khẩu mới chạy `npm.cmd run dat-lai-mat-khau-admin`.
 
-Tài khoản trong `database_backup.sql` là dữ liệu tổng hợp phục vụ demo. Một tài khoản mẫu cho mỗi vai trò:
-
-| Vai trò | Email đăng nhập |
-|---|---|
-| Quản trị viên | `demo.admin.0001@tvu.edu.vn` |
-| Sinh viên | `demo.student.0002@st.tvu.edu.vn` |
-| Giảng viên | `demo.lecturer.0003@tvu.edu.vn` |
-| Cán bộ doanh nghiệp | `demo.mentor.0047@example.invalid` |
-
-Mật khẩu demo chung: `Demo@2026`. Không có seed demo tự động; chỉ snapshot SQL này chứa các tài khoản trên. Thông báo email đến các địa chỉ demo không được gửi đi.
+Không lưu email đăng nhập, mật khẩu hoặc danh sách tài khoản cụ thể trong tài liệu công khai của repository. Tài khoản demo phụ thuộc database được cấp/seed tại máy; quản lý thông tin đăng nhập trong tài liệu riêng ngoài repository. Các địa chỉ email dùng cho dữ liệu mô phỏng không được gửi thư thật.
 
 ## Kiểm tra
 

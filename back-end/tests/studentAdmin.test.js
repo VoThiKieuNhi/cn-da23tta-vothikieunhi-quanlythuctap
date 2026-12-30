@@ -19,6 +19,7 @@ const db = {
     if (sql.startsWith('SELECT id FROM nguoi_dung')) return {rows:mode === 'duplicate-email' ? [{id:99}] : []};
     if (sql.startsWith('SELECT id FROM sinh_vien')) return {rows:mode === 'duplicate-code' ? [{id:99}] : []};
     if (sql.startsWith('INSERT INTO nguoi_dung')) {
+      if (mode === 'race-email') throw Object.assign(new Error('private'),{code:'23505',constraint:'uq_nguoi_dung_email_lower'});
       assert.equal(params[0],body.email);
       assert.ok(await bcrypt.compare('01012002',params[1]));
       assert.equal(params[2],'SINH_VIEN');assert.equal(params[3],true);assert.match(sql,/must_change_password/);assert.match(sql,/false/);
@@ -75,10 +76,12 @@ test('student admin contracts, authorization and transactional safety',async t=>
   });
   await t.test('missing detail returns 404',async()=>{reset('missing');assert.equal((await request('GET','/12')).status,404);});
   await t.test('create derives and hashes ddMMyyyy without requiring a first-login change',async()=>{reset();assert.equal((await request('POST','',body)).status,201);assert.equal(calls[0].sql,'BEGIN');assert.equal(calls.at(-1).sql,'COMMIT');assert.equal(released,true);});
-  for(const duplicate of ['duplicate-email','duplicate-code']) await t.test(duplicate,async()=>{reset(duplicate);assert.equal((await request('POST','',body)).status,409);assert.equal(calls.at(-1).sql,'ROLLBACK');assert.ok(!calls.some(x=>x.sql.startsWith('INSERT')));});
+  for(const [duplicate,field,message] of [['duplicate-email','email','Email sinh viên đã được sử dụng.'],['duplicate-code','maSinhVien','Mã số sinh viên đã tồn tại.']]) await t.test(duplicate,async()=>{reset(duplicate);const r=await request('POST','',body);assert.equal(r.status,409);assert.equal(r.data.field,field);assert.equal(r.data.message,message);assert.equal(calls.at(-1).sql,'ROLLBACK');assert.ok(!calls.some(x=>x.sql.startsWith('INSERT')));});
+  await t.test('database unique-index email race returns field-level 409 and rolls back account creation',async()=>{reset('race-email');const r=await request('POST','',body);assert.equal(r.status,409);assert.equal(r.data.field,'email');assert.equal(r.data.message,'Email sinh viên đã được sử dụng.');assert.equal(calls.at(-1).sql,'ROLLBACK');assert.ok(!calls.some(x=>x.sql.startsWith('INSERT INTO sinh_vien')));});
   await t.test('profile failure rolls back account insert',async()=>{reset('insert-error');assert.equal((await request('POST','',body)).status,500);assert.equal(calls.at(-1).sql,'ROLLBACK');assert.equal(released,true);});
   await t.test('admin password reset endpoint is removed',async()=>{reset();const r=await fetch(base+'/12/password',{method:'PATCH',headers:{Authorization:`Bearer ${jwt.sign({id:1,email:'admin@example.test',vaiTro:'ADMIN'},process.env.JWT_SECRET,{expiresIn:'1m'})}`,'Content-Type':'application/json'},body:JSON.stringify({password:'12345678'})});assert.equal(r.status,404);assert.equal(calls.length,0);});
   await t.test('edit updates both tables without changing password or role',async()=>{reset();const data={...body,dangHoatDong:false};delete data.password;assert.equal((await request('PUT','/12',data)).status,200);assert.equal(calls.filter(x=>x.sql.startsWith('UPDATE')).length,2);assert.equal(calls.at(-1).sql,'COMMIT');});
+  await t.test('editing the same student excludes its own code and email from duplicate checks',async()=>{reset();assert.equal((await request('PUT','/12',{...body,dangHoatDong:true})).status,200);const email=calls.find(x=>x.sql.startsWith('SELECT id FROM nguoi_dung'));const code=calls.find(x=>x.sql.startsWith('SELECT id FROM sinh_vien'));assert.deepEqual(email.params,['110123033@st.tvu.edu.vn','24']);assert.deepEqual(code.params,['110123033','12']);});
   await t.test('registered student cannot be deleted',async()=>{reset('related');assert.equal((await request('DELETE','/12')).status,409);assert.ok(!calls.some(x=>x.sql.startsWith('DELETE')));assert.equal(calls.at(-1).sql,'ROLLBACK');});
   await t.test('delete removes profile before account',async()=>{reset();assert.equal((await request('DELETE','/12')).status,200);const deletes=calls.filter(x=>x.sql.startsWith('DELETE'));assert.match(deletes[0].sql,/DELETE FROM sinh_vien/);assert.match(deletes[1].sql,/DELETE FROM nguoi_dung/);assert.equal(calls.at(-1).sql,'COMMIT');});
 });

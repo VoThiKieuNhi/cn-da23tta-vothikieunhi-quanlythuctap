@@ -70,3 +70,16 @@ test('reference-form seed contains eleven editable Word files accepted by the pr
     assert.ok(buffer.length > 1500, `${name} should contain a substantive Word document`);
   }
 });
+
+test('restored demo document aliases download only the matching tracked template files', async () => {
+  const directory = path.join(__dirname, '../seeds/document-templates');
+  const names = (await fs.readdir(directory)).filter(name => name.endsWith('.docx')).sort();
+  assert.equal(names.length, 11);
+  for (let index = 0; index < names.length; index++) {
+    const alias = `demo/forms/form-${index + 1}.docx`;
+    assert.deepEqual(await files.read(alias), await fs.readFile(path.join(directory, names[index])));
+    await assert.rejects(files.resolve(alias), { status: 400 });
+  }
+  await assert.rejects(files.read('demo/forms/form-12.docx'), { status: 400 });
+  await assert.rejects(files.read('demo/forms/../form-1.docx'), { status: 400 });
+});

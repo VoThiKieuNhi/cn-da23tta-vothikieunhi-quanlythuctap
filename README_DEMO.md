@@ -4,12 +4,11 @@ Các hồ sơ sinh viên, giảng viên, cán bộ hướng dẫn, đăng ký, t
 
 Thông tin doanh nghiệp trong danh mục được tách riêng khỏi tài khoản đăng nhập của cán bộ hướng dẫn. Email cán bộ dùng miền dành riêng cho thử nghiệm `mentor.example.test`; đây không phải địa chỉ liên hệ của nhân viên hay doanh nghiệp.
 
-## Mật khẩu khởi tạo
+## Quản lý thông tin đăng nhập
 
-- Sinh viên: mật khẩu ban đầu là MSSV.
-- Giảng viên và cán bộ hướng dẫn: mật khẩu ban đầu là `12345678`.
-- Mật khẩu được lưu dưới dạng bcrypt hash. Các lệnh seed không in mật khẩu hoặc hash ra terminal.
-- Tài khoản Admin hiện có không bị cập nhật bởi các lệnh seed dữ liệu này.
+Các tài khoản thử nghiệm tuân theo chính sách khởi tạo của hệ thống và mật khẩu chỉ được lưu dạng bcrypt hash. Tài liệu công khai này không liệt kê email, mã định danh hoặc mật khẩu đăng nhập. Ghi thông tin tài khoản đã xác minh vào tài liệu riêng ngoài repository; không dùng các chính sách khởi tạo làm mật khẩu cho website công khai.
+
+Seed dữ liệu không in mật khẩu hoặc hash ra terminal và không cập nhật tài khoản Admin hiện có.
 
 ## Seed và xác minh
 

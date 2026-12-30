@@ -47,7 +47,7 @@ export default function LecturerDashboard() {
                 { key: 'dn', header: 'Doanh nghiệp', render: r => r.tenDoanhNghiep || '—' },
                 { key: 'dot', header: 'Đợt', render: r => periodLabel(r) || '—' },
                 { key: 'st', header: 'Trạng thái', render: r => <StatusBadge status={r.trangThai} /> },
-                { key: 'pc', header: 'Tiến độ', render: r => typeof r.percent === 'number' && r.percent >= 0 && r.percent <= 100 ? <div className="row-progress"><span className="meter-track"><span className={`meter-fill ${r.percent === 100 ? 'is-done' : ''}`} style={{ width: `${r.percent}%`, display: 'block' }} /></span><span>{r.percent}%</span></div> : <span className="muted-text">Chưa có dữ liệu</span> },
+                { key: 'pc', header: 'Tiến độ', render: r => typeof r.percent === 'number' && r.percent >= 0 && r.percent <= 100 ? <div className="row-progress"><span className="meter-track"><span className={`meter-fill ${r.percent === 100 ? 'is-done' : ''}`} style={{ width: `${r.percent}%`, display: 'block' }} /></span><span>{r.percent}%</span><small>{r.soMocHoanThanh}/{r.tongSoMoc} mốc</small></div> : <span className="muted-text">Chưa cập nhật</span> },
                 { key: 'act', header: '', align: 'right', render: r => <Link className="ui-btn ui-btn-soft ui-btn-sm" to={`/lecturer/students/${r.registrationId}/progress`}>Xem</Link> },
               ]} />
           </Panel>

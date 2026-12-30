@@ -52,8 +52,12 @@ function input(body, creating) {
   return data;
 }
 function handleError(res, error) {
-  if (error.status) return res.status(error.status).json({ success:false, message:error.message });
-  if (error.code === '23505') return res.status(409).json({success:false,message:'Email hoặc mã giảng viên đã tồn tại.'});
+  if (error.status) return res.status(error.status).json({ success:false, message:error.message, ...(error.field ? {field:error.field} : {}) });
+  if (error.code === '23505') {
+    const field = error.constraint === 'giang_vien_ma_giang_vien_key' ? 'maGiangVien' : error.constraint === 'uq_giang_vien_danh_muc_id' ? 'danhMucGiangVienId' : 'email';
+    const message = field === 'maGiangVien' ? 'Mã giảng viên đã tồn tại.' : field === 'danhMucGiangVienId' ? 'Giảng viên này đã được thêm vào hệ thống.' : 'Email giảng viên đã được sử dụng.';
+    return res.status(409).json({success:false,message,field});
+  }
   if (error.code === '23503') return res.status(409).json({success:false,message:'Không thể xóa giảng viên vì đã có dữ liệu thực tập liên quan. Bạn có thể chuyển tài khoản sang trạng thái ngừng hoạt động.'});
   console.error('LECTURER ADMIN ERROR:', /^[0-9A-Z]{5}$/.test(error.code || '') ? error.code : 'DB_ERROR');
   return res.status(500).json({success:false,message:'Không thể xử lý dữ liệu giảng viên. Vui lòng thử lại.'});
@@ -71,9 +75,13 @@ async function getRecord(client, id) {
 }
 async function checkDuplicates(client, data, lecturerId = null, userId = null) {
   const email = await client.query('SELECT id FROM nguoi_dung WHERE LOWER(email) = $1 AND ($2::bigint IS NULL OR id <> $2)',[data.email,userId]);
-  if (email.rows.length) throw fail(409,'Email đã tồn tại.');
+  if (email.rows.length) throw Object.assign(fail(409,'Email giảng viên đã được sử dụng.'),{field:'email'});
   const code = await client.query('SELECT id FROM giang_vien WHERE ma_giang_vien = $1 AND ($2::bigint IS NULL OR id <> $2)',[data.maGiangVien,lecturerId]);
-  if (code.rows.length) throw fail(409,'Mã giảng viên đã tồn tại.');
+  if (code.rows.length) throw Object.assign(fail(409,'Mã giảng viên đã tồn tại.'),{field:'maGiangVien'});
+  if (data.danhMucGiangVienId) {
+    const linked = await client.query('SELECT id FROM giang_vien WHERE danh_muc_giang_vien_id=$1 AND ($2::bigint IS NULL OR id<>$2)',[data.danhMucGiangVienId,lecturerId]);
+    if (linked.rows.length) throw Object.assign(fail(409,'Giảng viên này đã được thêm vào hệ thống.'),{field:'danhMucGiangVienId'});
+  }
 }
 async function lockRecord(client, id) {
   const {rows} = await client.query(`SELECT gv.nguoi_dung_id ${joined} WHERE gv.id=$1 AND nd.vai_tro=$2 FOR UPDATE OF gv, nd`,[id,'GIANG_VIEN']);

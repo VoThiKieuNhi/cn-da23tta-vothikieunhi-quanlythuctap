@@ -29,7 +29,7 @@ export default function MentorDashboard() {
             <StatCard to="/mentor/students" label="Chờ đánh giá" icon="clipboard-check" tone="orange" value={rows.filter(r => r.trangThaiDanhGiaMentor !== 'SUBMITTED').length} />
             <StatCard to="/mentor/students" label="Đã gửi đánh giá" icon="award" tone="purple" value={rows.filter(r => r.trangThaiDanhGiaMentor === 'SUBMITTED').length} />
           </StatGrid>
-          <Panel title="Sinh viên thực tập" subtitle="Phân công hướng dẫn, tiến độ và đánh giá" icon="people" to="/mentor/students" flush>
+          <Panel title="Sinh viên thực tập" icon="people" to="/mentor/students" flush>
             <DataTable rows={rows.slice(0, 8)} rowKey="registrationId" caption="Sinh viên được giao" empty={<EmptyState compact icon="people" title="Chưa có sinh viên được phân công" />}
               columns={[
                 { key: 'sv', header: 'Sinh viên', render: r => <div className="person"><span className="person-avatar">{initial(r.hoTen)}</span><div><strong>{r.hoTen}</strong><small>{r.maSinhVien}{r.lop ? ` · ${r.lop}` : ''}</small></div></div> },

@@ -11,5 +11,6 @@ export async function updateSupervisor(companyId, id, data) { return (await api.
 export async function deleteSupervisor(companyId, id) { return (await api.delete(`/admin/companies/${companyId}/supervisors/${id}`)).data }
 export async function setCompanyActive(id, dangHoatDong) { return (await api.patch(`/admin/companies/${id}/activity`, { dangHoatDong })).data }
 export async function setSupervisorActive(companyId, id, dangHoatDong) { return (await api.patch(`/admin/companies/${companyId}/supervisors/${id}/activity`, { dangHoatDong })).data }
+export async function setDefaultSupervisor(companyId, id) { return (await api.put(`/admin/companies/${companyId}/supervisors/${id}/default`)).data }
 export async function createMentorAccount(companyId, id, data) { return (await api.post(`/admin/companies/${companyId}/supervisors/${id}/account`, data)).data }
 export async function getCompanyStudents(id, signal) { return (await api.get(`/admin/companies/${id}/students`, { signal })).data.data }

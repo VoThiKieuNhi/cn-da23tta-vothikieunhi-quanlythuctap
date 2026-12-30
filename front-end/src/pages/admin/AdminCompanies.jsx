@@ -1,8 +1,9 @@
 ﻿import { formatDate } from '../../utils/dateFormat'
 import { emailError, isValidPhone, isValidCompanyPhone, messages } from '../../utils/validators'
 import { useEffect, useRef, useState } from 'react'
-import { getCompanies, getCompanyById, createCompany, updateCompany, deleteCompany, createSupervisor, updateSupervisor, deleteSupervisor, setCompanyActive, setSupervisorActive, createMentorAccount, getCompanyStudents } from '../../services/companyAdminService'
+import { getCompanies, getCompanyById, createCompany, updateCompany, deleteCompany, createSupervisor, updateSupervisor, deleteSupervisor, setCompanyActive, setSupervisorActive, setDefaultSupervisor, createMentorAccount, getCompanyStudents } from '../../services/companyAdminService'
 import Icon from '../../components/ui/Icon'
+import { evaluationLabels, registrationLabels } from '../../utils/statusLabels'
 
 const companyFields = [
   ['tenDoanhNghiep', 'Tên doanh nghiệp', 200, true], ['diaChi', 'Địa chỉ', undefined, true],
@@ -70,14 +71,18 @@ function EditDialog({ mode, record, companyId, supervisor = false, onClose, onSa
         else await updateCompany(record.id, data)
       }
       onSaved(`${title} thành công.`)
-    } catch (err) { setError(err.response?.data?.message || 'Không thể lưu thay đổi. Vui lòng thử lại.') }
+    } catch (err) {
+      const duplicateField = err.response?.status === 409 ? err.response?.data?.field : null
+      if (duplicateField) { setErrors(current => ({ ...current, [duplicateField]: err.response?.data?.message || 'Thông tin đã tồn tại.' })); setError(''); return }
+      setError(err.response?.data?.message || 'Không thể lưu thay đổi. Vui lòng thử lại.')
+    }
     finally { saving.current = false; setBusy(false) }
   }
   return <Dialog title={title} onClose={onClose} busy={busy} compact={supervisor}>
     <form onSubmit={submit} noValidate><div className="student-modal-body">
       {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
       {mode === 'delete' ? <><p>Bạn có chắc muốn xóa {noun} này?</p><div className="student-delete-person"><strong>{supervisor ? record.hoTen : record.tenDoanhNghiep}</strong>{!supervisor && <span>{record.diaChi}</span>}</div><p className="small text-secondary mt-3 mb-0">Thao tác không thể hoàn tác.{!supervisor && ' Các cán bộ chưa được sử dụng cũng sẽ bị xóa.'}</p></>
-        : <div className="student-form-grid">{fields.map(([key, label, max, required]) => <div key={key}><label className="form-label" htmlFor={`${supervisor ? 'supervisor' : 'company'}-${key}`}>{label}{required && <span className="text-danger"> *</span>}</label><input id={`${supervisor ? 'supervisor' : 'company'}-${key}`} className={`form-control ${errors[key] ? 'is-invalid' : ''}`} type={key === 'email' ? 'email' : key === 'soDienThoai' ? 'tel' : 'text'} value={form[key]} maxLength={max} inputMode={key === 'soDienThoai' ? 'numeric' : undefined} disabled={busy} onChange={e => setForm({ ...form, [key]: e.target.value })} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `company-error-${key}` : undefined} />{errors[key] && <div className="invalid-feedback" id={`company-error-${key}`}>{errors[key]}</div>}</div>)}</div>}
+        : <div className="student-form-grid">{fields.map(([key, label, max, required]) => <div key={key}><label className="form-label" htmlFor={`${supervisor ? 'supervisor' : 'company'}-${key}`}>{label}{required && <span className="text-danger"> *</span>}</label><input id={`${supervisor ? 'supervisor' : 'company'}-${key}`} className={`form-control ${errors[key] ? 'is-invalid' : ''}`} type={key === 'email' ? 'email' : key === 'soDienThoai' ? 'tel' : 'text'} value={form[key]} maxLength={max} inputMode={key === 'soDienThoai' ? 'numeric' : undefined} disabled={busy} onChange={e => { setForm({ ...form, [key]: e.target.value }); setErrors(current => { const next={...current}; delete next[key]; return next }) }} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `company-error-${key}` : undefined} />{errors[key] && <div className="invalid-feedback d-block" id={`company-error-${key}`}>{errors[key]}</div>}</div>)}</div>}
     </div><footer><button type="button" className="btn btn-light border" disabled={busy} onClick={onClose}>Hủy</button><button className={`btn ${mode === 'delete' ? 'btn-danger' : 'btn-primary'}`} disabled={busy}>{busy ? <><span className="spinner-border spinner-border-sm me-2" />Đang xử lý...</> : mode === 'edit' ? 'Lưu thay đổi' : title}</button></footer></form>
     {!supervisor && mode === 'edit' && <div className="student-modal-body company-edit-accounts">{accountNotice && <div className="alert alert-success py-2" role="status">{accountNotice}</div>}<MentorAccountsPanel companyId={record.id} companyName={record.tenDoanhNghiep} records={accountState.data?.canBoHuongDan || []} loading={accountState.loading} error={accountState.error} onSaved={message => { setAccountNotice(message); setAccountRevision(value => value + 1) }} /></div>}
   </Dialog>
@@ -102,7 +107,11 @@ function CreateMentorAccountDialog({ companyId, companyName, supervisor, onClose
         ? await createMentorAccount(companyId, supervisor.id, { email: form.email, dangHoatDong: form.dangHoatDong })
         : await createSupervisor(companyId, { ...form, createAccount: true })
       onSaved(result.message || 'Đã tạo tài khoản cán bộ doanh nghiệp.')
-    } catch (cause) { setError(cause.response?.data?.message || 'Không thể tạo tài khoản cán bộ doanh nghiệp.') }
+    } catch (cause) {
+      const duplicateField = cause.response?.status === 409 ? cause.response?.data?.field : null
+      if (duplicateField) { setErrors(current => ({ ...current, [duplicateField]: cause.response?.data?.message || 'Thông tin đã tồn tại.' })); setError(''); return }
+      setError(cause.response?.data?.message || 'Không thể tạo tài khoản cán bộ doanh nghiệp.')
+    }
     finally { setBusy(false) }
   }
   return <Dialog title="Tạo tài khoản cán bộ doanh nghiệp" onClose={onClose} busy={busy}>
@@ -110,9 +119,9 @@ function CreateMentorAccountDialog({ companyId, companyName, supervisor, onClose
       {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
       <div className="student-form-grid">
         <div><label className="form-label" htmlFor="mentor-company">Doanh nghiệp trực thuộc</label><input id="mentor-company" className="form-control" value={companyName} readOnly /></div>
-        {!supervisor && <><div><label className="form-label" htmlFor="mentor-name">Họ và tên cán bộ *</label><input id="mentor-name" className={`form-control ${errors.hoTen ? 'is-invalid' : ''}`} value={form.hoTen} maxLength={150} onChange={event => setForm({ ...form, hoTen: event.target.value })} />{errors.hoTen && <div className="invalid-feedback">{errors.hoTen}</div>}</div>
+        {!supervisor && <><div><label className="form-label" htmlFor="mentor-name">Họ và tên cán bộ *</label><input id="mentor-name" className={`form-control ${errors.hoTen ? 'is-invalid' : ''}`} value={form.hoTen} maxLength={150} onChange={event => { setForm({ ...form, hoTen: event.target.value }); setErrors(current => ({...current,hoTen:''})) }} />{errors.hoTen && <div className="invalid-feedback">{errors.hoTen}</div>}</div>
         <div><label className="form-label" htmlFor="mentor-position">Chức vụ</label><input id="mentor-position" className="form-control" value={form.chucVu} maxLength={100} onChange={event => setForm({ ...form, chucVu: event.target.value })} /></div></>}
-        <div><label className="form-label" htmlFor="mentor-email">Email đăng nhập *</label><input id="mentor-email" type="email" className={`form-control ${errors.email ? 'is-invalid' : ''}`} value={form.email} maxLength={150} onChange={event => setForm({ ...form, email: event.target.value })} />{errors.email && <div className="invalid-feedback">{errors.email}</div>}</div>
+        <div><label className="form-label" htmlFor="mentor-email">Email đăng nhập *</label><input id="mentor-email" type="email" className={`form-control ${errors.email ? 'is-invalid' : ''}`} value={form.email} maxLength={150} onChange={event => { setForm({ ...form, email: event.target.value }); setErrors(current => ({...current,email:''})) }} />{errors.email && <div className="invalid-feedback">{errors.email}</div>}</div>
         <div><label className="form-label" htmlFor="mentor-phone">Số điện thoại</label><input id="mentor-phone" type="tel" inputMode="numeric" className={`form-control ${errors.soDienThoai ? 'is-invalid' : ''}`} value={form.soDienThoai} maxLength={20} onChange={event => setForm({ ...form, soDienThoai: event.target.value })} />{errors.soDienThoai && <div className="invalid-feedback">{errors.soDienThoai}</div>}</div>
         <p className="small text-secondary mb-0">Mật khẩu khởi tạo là 12345678. Cán bộ có thể tự đổi mật khẩu trong trang Thông tin cá nhân.</p>
         <label className="form-check form-switch align-self-center"><input className="form-check-input" type="checkbox" checked={form.dangHoatDong} disabled={busy} onChange={event => setForm({ ...form, dangHoatDong: event.target.checked })} /> Tài khoản đang hoạt động</label>
@@ -139,21 +148,30 @@ function CopyLoginEmail({ email }) {
 function MentorAccountsPanel({ companyId, companyName, records = [], loading = false, error = false, onSaved, onEditRecord, onToggle }) {
   const [newAccount, setNewAccount] = useState(false)
   const [target, setTarget] = useState(null)
+  const [defaultBusy, setDefaultBusy] = useState(null)
+  const [defaultError, setDefaultError] = useState('')
   function saved(message) {
     setNewAccount(false)
     setTarget(null)
     onSaved?.(message || 'Đã lưu tài khoản cán bộ hướng dẫn.')
   }
+  async function makeDefault(record) {
+    setDefaultBusy(record.id); setDefaultError('')
+    try { const result = await setDefaultSupervisor(companyId, record.id); onSaved?.(result.message) }
+    catch (cause) { setDefaultError(cause.response?.data?.message || 'Không thể cập nhật cán bộ mặc định.') }
+    finally { setDefaultBusy(null) }
+  }
   return <section className="mentor-accounts-panel" aria-labelledby={`mentor-accounts-${companyId}`}>
     <div className="mentor-accounts-heading"><div><h3 id={`mentor-accounts-${companyId}`} className="company-detail-title">Tài khoản cán bộ hướng dẫn</h3><p className="small text-secondary mb-0">Email liên hệ doanh nghiệp được quản lý riêng; email bên dưới là email đăng nhập của từng cán bộ.</p></div><button type="button" className="btn btn-outline-primary btn-sm" onClick={() => setNewAccount(true)}><Icon name="user-plus" size={16} /> Thêm tài khoản</button></div>
     <p className="mentor-bootstrap-note">Mật khẩu khởi tạo của tài khoản thử nghiệm: <strong>12345678</strong> (chỉ còn đúng nếu người dùng chưa tự đổi). Mật khẩu hiện tại không được hiển thị.</p>
+    {defaultError && <div className="alert alert-danger py-2" role="alert">{defaultError}</div>}
     {loading ? <p className="small text-secondary" role="status">Đang tải danh sách tài khoản...</p>
       : error ? <p className="small text-danger" role="alert">Không thể tải danh sách tài khoản cán bộ hướng dẫn.</p>
         : records.length === 0 ? <div className="mentor-accounts-empty"><Icon name="person-plus" /><span>Doanh nghiệp chưa có cán bộ hướng dẫn hoặc tài khoản đăng nhập.</span></div>
           : <div className="table-responsive mentor-accounts-table-wrap"><table className="table align-middle student-table mentor-accounts-table"><thead><tr><th>Họ và tên cán bộ</th><th>Email đăng nhập</th><th>Số điện thoại</th><th>Chức vụ</th><th>Trạng thái tài khoản</th><th>Thao tác</th></tr></thead><tbody>{records.map(row => {
             const linked = Boolean(row.daCapTaiKhoan && row.emailDangNhap)
             const active = row.taiKhoanHoatDong === true
-            return <tr key={row.id}><td className="fw-semibold">{row.hoTen}</td><td>{linked ? <CopyLoginEmail email={row.emailDangNhap} /> : <span className="mentor-no-account">Chưa có tài khoản{row.email ? <small>Email hồ sơ: {row.email}</small> : null}</span>}</td><td>{row.soDienThoai || '—'}</td><td>{row.chucVu || '—'}</td><td><span className={`student-badge ${linked ? active ? 'active' : 'locked' : 'pending'}`}>{linked ? active ? 'Đang hoạt động' : 'Đã khóa' : 'Chưa cấp'}</span></td><td><div className="mentor-account-actions">{!linked && <button type="button" className="btn btn-sm btn-primary" onClick={() => setTarget(row)}>Cấp tài khoản</button>}{onEditRecord && <button type="button" className="btn btn-sm btn-light border" onClick={() => onEditRecord(row)} aria-label={`Sửa thông tin ${row.hoTen}`}><Icon name="pencil-square" size={15} /> Sửa</button>}{linked && onToggle && <button type="button" className="btn btn-sm btn-light border" onClick={() => onToggle(row)}>{active ? 'Khóa' : 'Mở khóa'}</button>}</div></td></tr>
+            return <tr key={row.id}><td className="fw-semibold">{row.hoTen}</td><td>{linked ? <><CopyLoginEmail email={row.emailDangNhap} />{row.laMacDinh && <span className="student-badge active d-inline-flex mt-1">Cán bộ mặc định</span>}</> : <span className="mentor-no-account">Chưa có tài khoản{row.email ? <small>Email hồ sơ: {row.email}</small> : null}</span>}</td><td>{row.soDienThoai || '—'}</td><td>{row.chucVu || '—'}</td><td><span className={`student-badge ${linked ? active ? 'active' : 'locked' : 'pending'}`}>{linked ? active ? 'Đang hoạt động' : 'Đã khóa' : 'Chưa cấp'}</span></td><td><div className="mentor-account-actions">{!linked && <button type="button" className="btn btn-sm btn-primary" onClick={() => setTarget(row)}>Cấp tài khoản</button>}{linked && active && !row.laMacDinh && <button type="button" className="btn btn-sm btn-outline-primary" disabled={defaultBusy !== null} onClick={() => makeDefault(row)}>{defaultBusy === row.id ? 'Đang lưu...' : 'Đặt mặc định'}</button>}{onEditRecord && <button type="button" className="btn btn-sm btn-light border" onClick={() => onEditRecord(row)} aria-label={`Sửa thông tin ${row.hoTen}`}><Icon name="pencil-square" size={15} /> Sửa</button>}{linked && onToggle && <button type="button" className="btn btn-sm btn-light border" onClick={() => onToggle(row)}>{active ? 'Khóa' : 'Mở khóa'}</button>}</div></td></tr>
           })}</tbody></table></div>}
     {newAccount && <CreateMentorAccountDialog companyId={companyId} companyName={companyName} onClose={() => setNewAccount(false)} onSaved={saved} />}
     {target && <CreateMentorAccountDialog key={target.id} companyId={companyId} companyName={companyName} supervisor={target} onClose={() => setTarget(null)} onSaved={saved} />}
@@ -183,7 +201,7 @@ function CompanyDetail({ id, onClose, onChanged }) {
           : data && <><h3 className="company-detail-title">Thông tin doanh nghiệp</h3><dl className="student-details">{companyFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{data[key] || '—'}</dd></div>)}<div><dt>Trạng thái</dt><dd>{data.dangHoatDong?'Đang hoạt động':'Đã ngừng hoạt động'}</dd></div><div><dt>Ngày tạo</dt><dd>{formatDate(data.ngayTao)}</dd></div></dl>
             <div className="company-supervisor-heading"><h3 className="company-detail-title">Hồ sơ cán bộ hướng dẫn</h3><button className="btn btn-primary" onClick={() => setChild({ mode: 'create' })}><Icon name="plus-lg" className="me-2" />Thêm cán bộ</button></div>
             <MentorAccountsPanel companyId={id} companyName={data.tenDoanhNghiep} records={data.canBoHuongDan || []} onSaved={saved} onEditRecord={record => setChild({ mode: 'edit', record })} onToggle={async record => { try { await setSupervisorActive(id, record.id, record.dangHoatDong === false); saved('Đã cập nhật trạng thái cán bộ.'); } catch (e) { setNotice(e.response?.data?.message || 'Không thể cập nhật trạng thái.'); } }} />
-            <h3 className="company-detail-title mt-4">Sinh viên đã đăng ký tại doanh nghiệp</h3><div className="table-responsive"><table className="table align-middle student-table"><thead><tr><th>Sinh viên</th><th>Đợt</th><th>Trạng thái đăng ký</th><th>Đánh giá giảng viên</th></tr></thead><tbody>{students.map(s=><tr key={s.id}><td>{s.hoTen}<small className="d-block">{s.maSinhVien}</small></td><td>{s.hocKy} · {s.namHoc}</td><td>{s.trangThai}</td><td>{s.trangThaiDanhGia||'Chưa đánh giá'}</td></tr>)}{!students.length&&<tr><td colSpan={4} className="text-center">Chưa có sinh viên đăng ký doanh nghiệp này.</td></tr>}</tbody></table></div>
+            <h3 className="company-detail-title mt-4">Sinh viên đã đăng ký tại doanh nghiệp</h3><div className="table-responsive"><table className="table align-middle student-table"><thead><tr><th>Sinh viên</th><th>Đợt</th><th>Trạng thái đăng ký</th><th>Đánh giá giảng viên</th></tr></thead><tbody>{students.map(s=><tr key={s.id}><td>{s.hoTen}<small className="d-block">{s.maSinhVien}</small></td><td>{s.hocKy} · {s.namHoc}</td><td className="status-cell">{registrationLabels[s.trangThai] || 'Chưa xác định'}</td><td className="status-cell">{evaluationLabels[s.trangThaiDanhGia] || 'Chưa đánh giá'}</td></tr>)}{!students.length&&<tr><td colSpan={4} className="text-center">Chưa có sinh viên đăng ký doanh nghiệp này.</td></tr>}</tbody></table></div>
           </>}
     </div><footer><button className="btn btn-light border" onClick={onClose} disabled={!!child}>Đóng</button></footer>
     {child && <EditDialog {...child} supervisor companyId={id} onClose={() => setChild(null)} onSaved={saved} />}

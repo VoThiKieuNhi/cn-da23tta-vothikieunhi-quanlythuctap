@@ -52,6 +52,7 @@ router.post('/companies/:companyId/supervisors', companies.saveSupervisor);
 router.put('/companies/:companyId/supervisors/:supervisorId', companies.saveSupervisor);
 router.delete('/companies/:companyId/supervisors/:supervisorId', companies.removeSupervisor);
 router.patch('/companies/:companyId/supervisors/:supervisorId/activity', companies.supervisorActivity);
+router.put('/companies/:companyId/supervisors/:supervisorId/default', companies.setDefaultSupervisor);
 router.post('/companies/:companyId/supervisors/:supervisorId/account', companies.createMentorAccount);
 
 const documents=require('../controllers/documentController');
@@ -59,6 +60,7 @@ const documentUpload=require('../middleware/privateDocumentUpload');
 router.get('/documents',xacThuc,phanQuyen('ADMIN'),documents.catalog);
 router.post('/documents',xacThuc,phanQuyen('ADMIN'),documentUpload,documents.saveCatalog);
 router.put('/documents/:id',xacThuc,phanQuyen('ADMIN'),documentUpload,documents.saveCatalog);
+router.delete('/documents/:id',xacThuc,phanQuyen('ADMIN'),documents.removeCatalog);
 router.get('/documents/submissions',xacThuc,phanQuyen('ADMIN'),documents.adminSubmissions);
 router.get('/documents/submissions/:id',xacThuc,phanQuyen('ADMIN'),documents.detailSubmission);
 router.patch('/documents/submissions/:id/review',xacThuc,phanQuyen('ADMIN'),documents.review);

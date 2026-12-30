@@ -196,3 +196,35 @@
  .shell[data-role="admin"] .student-form-grid,.shell[data-role="admin"] .student-details { grid-template-columns:minmax(0,1fr); }
 }
 @media(prefers-reduced-motion:reduce) { .shell[data-role="admin"] .admin-stat,.shell[data-role="admin"] .student-list-panel,.shell[data-role="admin"] .admin-pending,.shell[data-role="admin"] .student-modal { animation:none; } .shell[data-role="admin"] .btn { transition:none; } .shell[data-role="admin"] .btn:hover:not(:disabled) { transform:none; } }
+
+.shell[data-role="admin"] .admin-documents .admin-document-actions { min-width:0; justify-content:center; align-items:center; }
+.shell[data-role="admin"] .admin-documents .admin-document-actions .btn { color:#245f9f; }
+.shell[data-role="admin"] .admin-documents .admin-document-actions .delete-template-button { color:#d45d6b; border-color:#f1d9de; background:#fff8f9; }
+.shell[data-role="admin"] .admin-documents .submission-actions { display:flex; flex-wrap:nowrap; gap:6px; min-width:420px; }
+.shell[data-role="admin"] .admin-documents .submission-actions .btn { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:66px; height:34px; padding:5px 8px; white-space:nowrap; }
+.shell[data-role="admin"] .admin-documents .submission-actions .action-view,.shell[data-role="admin"] .admin-documents .submission-actions .action-download { color:#2866a9; border-color:#d9e6f5; background:#f6faff; }
+.shell[data-role="admin"] .admin-documents .submission-actions .action-approve { color:#17845a; border-color:#d7eddf; background:#f5fbf7; }
+.shell[data-role="admin"] .admin-documents .submission-actions .action-supplement { color:#a36a13; border-color:#f1e4c6; background:#fffaf0; }
+.shell[data-role="admin"] .admin-documents .submission-actions .action-reject { color:#c74f5d; border-color:#f2dadd; background:#fff7f8; }
+.shell[data-role="admin"] .admin-documents .submission-actions .btn > span { display:inline; }
+.shell[data-role="admin"] .admin-documents .student-table:not(.admin-document-catalog-table) th:last-child { min-width:0; }
+.shell[data-role="admin"] .admin-documents .student-table td.actions-cell { min-width:430px; white-space:nowrap; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table { width:100%; min-width:980px; table-layout:fixed; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table col.document-name-column { width:20%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table col.document-type-column { width:11%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table col.document-audience-column { width:10%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table col.document-period-column { width:7%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table col.document-version-column { width:9%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table col.document-status-column { width:10%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table col.document-date-column { width:12%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table col.document-size-column { width:8%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table col.document-actions-column { width:13%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table :is(th,td) { max-width:none; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table :is(th:nth-child(n+4):nth-child(-n+8),td:nth-child(n+4):nth-child(-n+8)) { white-space:nowrap; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table th:last-child,
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table td:last-child { text-align:center; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table .admin-document-actions { width:100%; }
+.shell[data-role="admin"] .admin-documents .admin-document-catalog-table .document-description { display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:normal; overflow-wrap:break-word; line-height:1.4; }
+@media(max-width:760px) { .shell[data-role="admin"] .admin-documents .submission-actions { min-width:0; } .shell[data-role="admin"] .admin-documents .submission-actions .btn { min-width:34px; padding:5px 7px; } .shell[data-role="admin"] .admin-documents .submission-actions .btn > span { display:none; } }
+
+.lec-progress small,.row-progress small { display:block; color:#71839b; font-size:11px; line-height:1.35; }

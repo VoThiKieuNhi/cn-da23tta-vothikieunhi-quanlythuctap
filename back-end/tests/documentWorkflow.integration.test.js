@@ -31,7 +31,7 @@ test('document catalog, submission, review, notification and private download us
       INSERT INTO dot_thuc_tap VALUES(7,'HK1','2026-2027');
       INSERT INTO dang_ky_thuc_tap VALUES(9,1,7,'DA_DUYET');
     `);
-    require.cache[modulePath].exports = { query: (...args) => client.query(...args) };
+    require.cache[modulePath].exports = { query: (...args) => client.query(...args), connect: async () => ({ query: (...args) => client.query(...args), release() {} }) };
     const files = require('../src/services/privateDocumentFiles');
     const controller = require('../src/controllers/documentController');
     const fs = require('node:fs/promises');
@@ -40,8 +40,12 @@ test('document catalog, submission, review, notification and private download us
     const templateBuffer = await fs.readFile(path.join(__dirname, '../seeds/document-templates', templateName));
     const template = await files.save({ originalname: templateName, buffer: templateBuffer }, 'template');
     savedPaths.push(template.path);
+    const unusedTemplate = await files.save({ originalname: templateName, buffer: templateBuffer }, 'template');
+    savedPaths.push(unusedTemplate.path);
     await client.query(`INSERT INTO tai_lieu_bieu_mau(ten_tai_lieu,mo_ta,loai_tai_lieu,doi_tuong,dot_thuc_tap_id,phien_ban,ten_file,duong_dan_file,kich_thuoc_bytes,cong_bo,ngay_cong_bo,ngay_cap_nhat)
       VALUES('Đơn xin thực tập','Mẫu tham khảo','DON_XIN_THUC_TAP','SINH_VIEN',NULL,1,$1,$2,$3,true,NOW(),NOW())`, [template.name, template.path, template.size]);
+    await client.query(`INSERT INTO tai_lieu_bieu_mau(ten_tai_lieu,mo_ta,loai_tai_lieu,doi_tuong,dot_thuc_tap_id,phien_ban,ten_file,duong_dan_file,kich_thuoc_bytes,cong_bo,ngay_cong_bo,ngay_cap_nhat)
+      VALUES('Unused template','Fixture','PHIEU_DANG_KY','SINH_VIEN',NULL,1,$1,$2,$3,false,NULL,NOW())`, [unusedTemplate.name, unusedTemplate.path, unusedTemplate.size]);
 
     const invoke = async (handler, req) => {
       const result = { status: 200, body: null, file: null };
@@ -49,6 +53,8 @@ test('document catalog, submission, review, notification and private download us
         status(code) { result.status = code; return this; },
         json(body) { result.body = body; return this; },
         set() { return this; },
+        attachment(name) { result.attachment = name; return this; },
+        send(contents) { result.contents = contents; return this; },
         download(file, name) { result.file = { file, name }; return this; },
       };
       await handler(req, res);
@@ -59,6 +65,11 @@ test('document catalog, submission, review, notification and private download us
     assert.equal(catalog.status, 200);
     assert.equal(catalog.body.data.length, 1);
     assert.equal(Number(catalog.body.data[0].kichThuocBytes), template.size);
+
+    const removedUnused = await invoke(controller.removeCatalog, { user: { id: 10, vaiTro: 'ADMIN' }, params: { id: '2' } });
+    assert.equal(removedUnused.status, 200);
+    assert.equal(removedUnused.body.archived, false);
+    assert.equal((await client.query('SELECT id FROM tai_lieu_bieu_mau WHERE id=2')).rowCount, 0);
 
     const submissionBuffer = templateBuffer;
     const submitted = await invoke(controller.submit, {
@@ -74,7 +85,8 @@ test('document catalog, submission, review, notification and private download us
 
     const ownDownload = await invoke(controller.sharedDownload, { user: { id: 100, vaiTro: 'SINH_VIEN' }, params: { kind: 'submission', id: String(submissionId) } });
     assert.equal(ownDownload.status, 200);
-    assert.equal(ownDownload.file.name, 'don-xin.docx');
+    assert.equal(ownDownload.attachment, 'don-xin.docx');
+    assert.deepEqual(ownDownload.contents, submissionBuffer);
     assert.ok(await files.resolve(stored));
     const otherDownload = await invoke(controller.sharedDownload, { user: { id: 101, vaiTro: 'SINH_VIEN' }, params: { kind: 'submission', id: String(submissionId) } });
     assert.equal(otherDownload.status, 404);
@@ -86,6 +98,11 @@ test('document catalog, submission, review, notification and private download us
     const notice = await client.query('SELECT nguoi_dung_id,ngay_doc FROM thong_bao_nguoi_dung WHERE loai=$1', ['DOCUMENT_REVIEW']);
     assert.equal(Number(notice.rows[0].nguoi_dung_id), 100);
     assert.equal(notice.rows[0].ngay_doc, null);
+    const retainedUsed = await invoke(controller.removeCatalog, { user: { id: 10, vaiTro: 'ADMIN' }, params: { id: '1' } });
+    assert.equal(retainedUsed.status, 200);
+    assert.equal(retainedUsed.body.archived, true);
+    assert.equal((await client.query('SELECT cong_bo FROM tai_lieu_bieu_mau WHERE id=1')).rows[0].cong_bo, false);
+    assert.equal((await client.query('SELECT tai_lieu_bieu_mau_id FROM ho_so_tai_lieu_sinh_vien WHERE id=$1', [submissionId])).rows[0].tai_lieu_bieu_mau_id, '1');
   } finally {
     await client.query('ROLLBACK').catch(() => {});
     const files = require('../src/services/privateDocumentFiles');

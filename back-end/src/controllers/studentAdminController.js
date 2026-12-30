@@ -47,8 +47,12 @@ function input(body, creating) {
   return data;
 }
 function handleError(res, error) {
-  if (error.status) return res.status(error.status).json({ success:false, message:error.message });
-  if (error.code === '23505') return res.status(409).json({success:false,message:'Email hoặc mã sinh viên đã tồn tại.'});
+  if (error.status) return res.status(error.status).json({ success:false, message:error.message, ...(error.field ? {field:error.field} : {}) });
+  if (error.code === '23505') {
+    const field = error.constraint === 'sinh_vien_ma_sinh_vien_key' ? 'maSinhVien' : 'email';
+    const message = field === 'maSinhVien' ? 'Mã số sinh viên đã tồn tại.' : 'Email sinh viên đã được sử dụng.';
+    return res.status(409).json({success:false,message,field});
+  }
   if (error.code === '23503') return res.status(409).json({success:false,message:'Không thể xóa sinh viên đã phát sinh dữ liệu thực tập.'});
   console.error('STUDENT ADMIN ERROR:', /^[0-9A-Z]{5}$/.test(error.code || '') ? error.code : 'DB_ERROR');
   return res.status(500).json({success:false,message:'Không thể xử lý dữ liệu sinh viên. Vui lòng thử lại.'});
@@ -66,9 +70,9 @@ async function getRecord(client, id) {
 }
 async function checkDuplicates(client, data, studentId = null, userId = null) {
   const email = await client.query('SELECT id FROM nguoi_dung WHERE LOWER(email) = $1 AND ($2::bigint IS NULL OR id <> $2)',[data.email,userId]);
-  if (email.rows.length) throw fail(409,'Email đã tồn tại.');
+  if (email.rows.length) throw Object.assign(fail(409,'Email sinh viên đã được sử dụng.'),{field:'email'});
   const code = await client.query('SELECT id FROM sinh_vien WHERE ma_sinh_vien = $1 AND ($2::bigint IS NULL OR id <> $2)',[data.maSinhVien,studentId]);
-  if (code.rows.length) throw fail(409,'Mã sinh viên đã tồn tại.');
+  if (code.rows.length) throw Object.assign(fail(409,'Mã số sinh viên đã tồn tại.'),{field:'maSinhVien'});
 }
 async function lockRecord(client, id) {
   const {rows} = await client.query(`SELECT sv.nguoi_dung_id ${joined} WHERE sv.id=$1 AND nd.vai_tro=$2 FOR UPDATE OF sv, nd`,[id,'SINH_VIEN']);
